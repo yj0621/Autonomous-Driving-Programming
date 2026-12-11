@@ -58,9 +58,16 @@ class LikelihoodField:
         median = float(np.median(residual))
         body_clearance = float(self.residuals(fit.x, np.zeros((1, 2)))[0])
         innovation = fit.x - prediction
-        accepted = bool(np.isfinite(fit.x).all() and fraction >= 0.55
-                        and median < 0.16 and body_clearance > .12)
-        return fit.x, {'accepted': accepted, 'inlier_fraction': fraction,
+        # Localization determines whether a pose is map-consistent, not whether
+        # the full vehicle can move safely. A valid pose may be near a wall.
+        # The signed field must place its center in free space; the controller's
+        # independent footprint/braking checks retain their original margins.
+        scan_fit_valid = bool(np.isfinite(fit.x).all() and fraction >= 0.55
+                              and median < 0.16)
+        center_free = bool(body_clearance > 0.0)
+        accepted = scan_fit_valid and center_free
+        return fit.x, {'accepted': accepted, 'scan_fit_valid': scan_fit_valid,
+                       'center_free': center_free, 'inlier_fraction': fraction,
                        'median_map_distance_m': median, 'points': len(points),
                        'body_clearance_m': body_clearance,
                        'innovation_xy_m': float(np.linalg.norm(innovation[:2])),
