@@ -38,6 +38,8 @@ for dest in "$STACK/stack_master/maps/berlin" "$STACK/install/stack_master/share
     chown -R misys:misys "$dest"
   fi
 done
+# The dated instructor patch is a supplied package update, not our internal code.
+bash "$EXP/submission/apply_instructor_settings.sh" "$STACK" "$EXP/submission/instructor_settings/final_setting.tar.gz"
 cp "$EXP/submission/README.md" "$ROOT/README.md"
 git -C "$REPO" log --stat > "$ROOT/git_commit_history.txt"
 cat > "$ROOT/run_final_demo.sh" <<'RUNNER'
