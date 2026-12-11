@@ -40,7 +40,9 @@ class SensorLocalization(Node):
         self.field = LikelihoodField(occupancy < config.get('free_thresh', 0.196),
                                      config['resolution'], config['origin'])
         self.pose = None
-        if args.waypoints:
+        if args.initial_pose is not None:
+            self.pose = np.asarray(args.initial_pose, dtype=float)
+        elif args.waypoints:
             first = json.loads(Path(args.waypoints).read_text())['global_traj_wpnts_iqp']['wpnts'][0]
             self.pose = np.array([first['x_m'], first['y_m'], first['psi_rad']], dtype=float)
         self.velocity = 0.0
@@ -184,6 +186,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--map-yaml', required=True)
     parser.add_argument('--waypoints')
+    parser.add_argument('--initial-pose', nargs=3, type=float, metavar=('X', 'Y', 'YAW'),
+                        help='Known public configured start pose; never simulator runtime GT')
     parser.add_argument('--ready-file')
     parser.add_argument('--drive-arm-file')
     parser.add_argument('--laser-offset', type=float, default=0.27)
