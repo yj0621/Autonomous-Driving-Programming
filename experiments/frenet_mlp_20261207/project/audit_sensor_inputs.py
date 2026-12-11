@@ -30,6 +30,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', required=True)
     parser.add_argument('--expected-controller', choices=['ours', 'teammate', 'builtin_tln'], required=True)
+    parser.add_argument('--require-registered-scan', action='store_true')
     args = parser.parse_args()
     rclpy.init()
     node = rclpy.create_node('sensor_input_auditor')
@@ -73,6 +74,14 @@ def main():
                            ('evaluation_sensor_noise','/vesc/sensors/imu/raw')):
             if topic not in subscriptions.get(name,[]):
                 violations.append(f'{name} missing stress-profile input {topic}')
+    if args.require_registered_scan:
+        topic = '/localization/registered_scan'
+        publishers = node.get_publishers_info_by_topic(topic)
+        publisher_counts[topic] = len(publishers)
+        if len(publishers) != 1 or publishers[0].node_name != 'sensor_localization':
+            violations.append('registered scan must come only from sensor localization')
+        if topic not in subscriptions.get('tln_fresh_v5', []) or '/scan' in subscriptions.get('tln_fresh_v5', []):
+            violations.append('MLP must consume the paired localization scan, not an independent raw scan')
     tf_publishers = sorted({info.node_name for info in node.get_publishers_info_by_topic('/tf')})
     if 'bridge' in tf_publishers:
         violations.append('simulator bridge publishes onto driving /tf')

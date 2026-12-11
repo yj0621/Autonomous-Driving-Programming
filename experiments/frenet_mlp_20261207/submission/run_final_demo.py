@@ -63,7 +63,8 @@ def main():
         ap.error('invalid configured public start pose')
     env = os.environ.copy()
     env.update(TLN_MAP_NAME='berlin', TLN_POSE_SOURCE='sensor',
-               TLN_INFERENCE_DEVICE='cpu', TLN_LOG_PATH=str(out/'live.jsonl'),
+               TLN_INFERENCE_DEVICE='cpu', TLN_SCAN_TOPIC='/localization/registered_scan',
+               TLN_LOG_PATH=str(out/'live.jsonl'),
                CUDA_VISIBLE_DEVICES='-1', OPENBLAS_NUM_THREADS='1',
                OMP_NUM_THREADS='1', NUMBA_NUM_THREADS='1', ROS_LOCALHOST_ONLY='1')
     meta = dict(seed=args.seed, num_obstacles=args.obstacles, start_pose=pose,
@@ -72,7 +73,7 @@ def main():
                     simulator='provided f1tenth_gym_ros/gym_bridge', sim_config_sha256=digest(config),
                     map='berlin', action_dt_s=.1, horizon=8, execution_steps=1,
                     inference_device='cpu', latency_compensation=True, stress=args.stress,
-                    pose_source='sensor', auto_reset=False))
+                    pose_source='sensor', observation_pairing='reliable_registered_scan', auto_reset=False))
     (out/'run_info.json').write_text(json.dumps(meta, indent=2)+'\n')
     procs = {}
     logs = {}
@@ -155,7 +156,7 @@ def main():
             '--start-timeout','90'])
         wait_for(lambda:(out/'evaluation_ready').exists(),60,'race manager obstacle publication')
         audit=spawn('audit',[sys.executable,str(PROJECT/'audit_sensor_inputs.py'),'--expected-controller',
-            'teammate','--output',str(out/'sensor_input_audit.json')])
+            'teammate','--require-registered-scan','--output',str(out/'sensor_input_audit.json')])
         while audit.poll() is None:
             alive(except_names=('audit',))
             time.sleep(.2)

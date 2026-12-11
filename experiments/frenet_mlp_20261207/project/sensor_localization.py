@@ -59,6 +59,9 @@ class SensorLocalization(Node):
         self.create_subscription(AckermannDriveStamped, '/sensor/drive_request', self.on_drive, 10)
         self.create_timer(0.02, self.drive_guard)
         self.odom_pub = self.create_publisher(Odometry, '/evaluation/sensor_odom', 10)
+        # Publish the exact scan used for accepted pose estimation. The controller
+        # can pair the two reliable messages by their unchanged sensor stamp.
+        self.registered_scan_pub = self.create_publisher(LaserScan, '/localization/registered_scan', 10)
         self.pose_pub = self.create_publisher(PoseStamped, '/localization/pose', 10)
         self.status_pub = self.create_publisher(String, '/localization/status', 10)
         self.tf = TransformBroadcaster(self)
@@ -158,6 +161,7 @@ class SensorLocalization(Node):
         for index, variance in ((0, 0.04), (7, 0.04), (35, 0.01)):
             odom.pose.covariance[index] = variance
             odom.twist.covariance[index] = variance
+        self.registered_scan_pub.publish(message)
         self.odom_pub.publish(odom)
         pose = PoseStamped()
         pose.header = copy.deepcopy(odom.header)

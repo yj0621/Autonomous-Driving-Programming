@@ -51,8 +51,11 @@ class Live(Node):
   drive_topic='/sensor/drive_request' if os.environ.get('TLN_POSE_SOURCE','sensor')=='sensor' else '/drive'
   self.pub=self.create_publisher(AckermannDriveStamped,drive_topic,1);self.pose=self.create_publisher(PoseWithCovarianceStamped,'/initialpose',10);self.debug=self.create_publisher(String,'/tln/control_debug',1);self.final_plan_pub=self.create_publisher(Marker,'/tln/mpcc/final_trajectory',1)
   self.sensor_only=os.environ.get('TLN_POSE_SOURCE','sensor')=='sensor';self.sensor_origin=None
-  self.create_subscription(LaserScan,'/scan',self.lidar,qos_profile_sensor_data)
-  self.create_subscription(Odometry,'/localization/odom' if self.sensor_only else '/car_state/odom_GT',self.odom,qos_profile_sensor_data)
+  scan_topic=os.environ.get('TLN_SCAN_TOPIC','/scan')
+  paired=scan_topic=='/localization/registered_scan' and self.sensor_only
+  observation_qos=QoSProfile(depth=10) if paired else qos_profile_sensor_data
+  self.create_subscription(LaserScan,scan_topic,self.lidar,observation_qos)
+  self.create_subscription(Odometry,'/localization/odom' if self.sensor_only else '/car_state/odom_GT',self.odom,observation_qos)
   if not self.sensor_only:
    self.create_subscription(Float64MultiArray,'/sim/physics_state',self.clock_cb,1);self.create_subscription(Float64MultiArray,'/sim/physics_state_stamped',self.stamped_clock_cb,1);self.create_subscription(String,'/sim/collision',self.collision_cb,10);self.create_subscription(PoseArray,'/sim/obstacles',self.scene_cb,QoSProfile(depth=1,durability=DurabilityPolicy.TRANSIENT_LOCAL))
   self.create_subscription(PoseWithCovarianceStamped,'/initialpose',self.pose_cb,10);self.create_timer(.01,self.tick);self.event('ready',mode=args.mode,model=args.model if args.mode!='teacher' else 'sampled_mpcc',protected=not args.raw,pose_source='sensor' if self.sensor_only else 'gt');print('V5 READY',args.mode,args.model,flush=True)
