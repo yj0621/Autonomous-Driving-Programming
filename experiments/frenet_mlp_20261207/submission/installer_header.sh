@@ -22,7 +22,7 @@ LINE=$(LC_ALL=C awk '/^__FRENET_ARCHIVE_PAYLOAD__$/ {print NR+1; exit}' "$0")
 ACTUAL=$(tail -n +"$LINE" "$0" | sha256sum | awk '{print $1}')
 [ "$ACTUAL" = "__PAYLOAD_SHA256__" ] || { echo "Source payload checksum mismatch." >&2; exit 1; }
 mkdir "$REPO"
-tail -n +"$LINE" "$0" | tar -xz -C "$REPO"
+tail -n +"$LINE" "$0" | tar --no-same-owner -xz -C "$REPO"
 test -d "$REPO/.git"
 MODEL=$EXP/project/team_materials/tln_first_run/experiments/tln_fresh/revision_dynamic_v5/frenet_mlp_weights.npz
 echo "4bf7aed332a019c7b9c9eaa64039cb38a0fd20925edd719dd7a57a2095280e9f  $MODEL" | sha256sum -c
