@@ -2,6 +2,7 @@
 
 > **주의:** 강사 배포 Berlin 출발 포즈 고정 `sim.yaml`이 아직 미수령 상태다.
 > 이 이미지의 개발용 검증은 기존 공개 Berlin 지도 출발점만 사용한다.
+> 원본 GymBridge 클래스의 외부 단일 Executor 실행에 대한 강사 확인도 아직 없다.
 > 최종 제출 준비 완료를 의미하지 않는다.
 
 ## 목차
@@ -49,8 +50,12 @@ bash ./run_final_demo.sh --sim-config /home/misys/official_sim.yaml --obstacles 
 (위 꺾쇠 표현은 실제 seed 값으로 바꾼다.) `--stress`는 개발 검증에서만 허용한다.
 공식 시험의 센서 노이즈는 외부 제공 센서에 적용된 상태로 사용한다.
 위치 추정 결과에 사용된 LiDAR 스캔을 같은 센서 stamp로 재전달해 MLP의 관측 쌍을 동기화한다.
-한 실행기에서 원본 `f1tenth_gym_ros/gym_bridge`, 센서 localization, 고정 MLP,
-원본 Race Manager 및 평가 모니터를 실행한다.
+한 실행기에서 원본 설치 패키지의 `GymBridge` 클래스를 표준 ROS 2
+`SingleThreadedExecutor`에 직접 등록하고, 센서 localization, 고정 MLP,
+원본 Race Manager 및 평가 모니터를 실행한다. 실행기는 simulator의 subclass,
+callback/timer override, physics step 변경, 추가 GT 발행을 하지 않는다.
+강사가 외부 executor 사용을 허용하는지 확인한 후 공식 주행에 사용한다.
+기존 `timed_bridge.py`는 역사적 실험 기록이며 제출 후보 실행기에 사용되지 않는다.
 ### RViz GUI (실습실 PC의 X11 터미널에서 실행)
 
 호스트에 `xauth`가 있고 DISPLAY가 유효한 경우, X11 인증을 별도 임시 파일로
@@ -96,6 +101,11 @@ docker exec frenet_install_check bash /home/misys/run_final_demo.sh --help
 - `/home/misys/frenet_mlp_source`: 팀 코드의 독립 Git checkout과 모델/설정/실험 기록.
 - `.../race_stack/stack_master/maps/berlin` 및 설치 경로: Berlin 공개 지도 자산 추가.
 - `/home/misys/run_final_demo.sh`: 컨테이너 내 실행기.
+- `submission/native_single_executor.py`: 제공된 원본 GymBridge 클래스를 그대로
+  실행하는 표준 단일 Executor. 원본 패키지 파일, 타이머, 스텝은 건드리지 않는다.
+- `project/sensor_localization_core.py`: map-consistent pose의 자유 공간 여부와
+  controller의 footprint 안전 검사를 분리. 기존 12cm center 조건 제거;
+  점유 중심과 낮은 LiDAR 정합 품질은 거부하며 controller 안전 검사 변경 없음.
 - `/home/misys/README.md`, `install_final_demo.sh`, `git_commit_history.txt`: 설치 및 이력.
 - 원본 F1Tenth Gym 및 Race Manager 코드/설치 파일은 수정하지 않는다.
 
@@ -108,30 +118,38 @@ docker exec frenet_install_check bash /home/misys/run_final_demo.sh --help
   `sampled_mpcc.py`, `inputs.py`, `geometry_from_scan.py`, `motion_decoder.py`,
   `collision_geometry.py`, `command_projection.py`, `forward_connector.py`, `live.py`).
 - `project/sensor_localization.py`, `project/sensor_localization_core.py`
-- `submission/run_final_demo.py`, `submission/sensor_relay.py`, `submission/installer_header.sh`
+- `submission/run_final_demo.py`, `submission/native_single_executor.py`,
+  `submission/sensor_relay.py`, `submission/installer_header.sh`
+- `tests/test_localization_center_clearance.py`: 정적 지도 근접/점유 중심 회귀 검사.
 - `training/`: 학습 기록 및 코드 (주행에는 미사용).
 
 Git 이력은 별도 파일에 전체 출력한다. 함수별 진짜 작성자 및 다른 팀원의
 기여 내역은 팀원들이 직접 확인하고 보완해야 한다. 역사적 코드의 보존은
 원 작성자에 대한 새로운 저작 표시가 아니다.
 
-## [자체 평가 결과]
+## [자체 평가 결과] — 개발 검증 참고값
 
-기존 2026-12-07 개발 평가에서 최고 랩 수를 기록했던 주행의 참고 수치:
+동일 고정 모델, seed 601512, 공개 Berlin 시작점, 기존 개발용 IMU/odom noise,
+원본 GymBridge + 단일 Executor + 개선 Localization 소스의 읽기 전용 overlay
+검증(2026-12-11), 3개 장애물 조건 각각 180초 한 번:
 
-| 장애물 | 최고 연속 무충돌 랩 수 | 그 주행의 best lap time |
+| 장애물 | 최고 연속 무충돌 랩 수 | 같은 주행의 최고 랩타임 |
 |---|---:|---:|
-| 1 | 9 | 17.90 s |
-| 3 | 7 | 20.30 s |
-| 5 | 7 | 18.96 s |
+| 1 | 8 | 16.739 s |
+| 3 | 7 | 18.601 s |
+| 5 | 7 | 21.059 s |
 
-이는 이전 실험용 런타임 결과이며, 이 제출 후보의 공식 결과로 주장하지 않는다.
+- obs1_highest_lap_count=8, obs1_best_lap_time=16.739 s
+- obs3_highest_lap_count=7, obs3_best_lap_time=18.601 s
+- obs5_highest_lap_count=7, obs5_best_lap_time=21.059 s
 
-첫 원본 브리지 통합 버전의 개발 검증(동일 seed 601512)은 1개 장애물 1랩/93.657초,
-3개 및 5개 장애물 0랩이었다. 3회 충돌 및 GT 구독 위반은 기록되지 않았으나,
-센서 메시지 공백과 긴 정체가 발생했다. 원본 브리지를 바꾸지 않고 정확히 같은
-관측 스캔과 추정 pose를 짝지어 전달하도록 수정했으며, 이 파일의 수치는 수정 전
-버전의 결과이다. `initial_native_bridge_validation.json`에서 로그 요약을 확인한다.
-공식 sim.yaml 및 최종 런타임 검증·영상과 일치하는 수치로 갱신해야 한다.
-`final_demo.mp4`와 팀원별 발표 스크립트를 포함한 최종 발표 PDF는
-아직 필수 제출 미완료 항목이다.
+세 주행 충돌 0건 및 위치 정합 10803/10803 성공. 비교 및 원인:
+
+- `validation/executor_diagnostic/`: 원본 멀티스레드 센서 공백 원인 분리.
+- `validation/localization_development/`: 12cm 근접 clearance 때문에 거부된
+  정합 339건, 저장 스캔 96개 재생 검증, 세 조건 회복 기록.
+
+위 수치는 이미지 자체에서 공식 평가를 진행한 것이 아니다. 이미지 재검증
+결과 및 공식 설정/최종 영상과 일치하는 수치로 최종 README와 발표 자료를
+갱신해야 한다. `final_demo.mp4`와 발표자별 스크립트를 포함한 최종 PDF는
+아직 미완료이다. 실습실 Rootless Docker 직접 확인 및 강사 승인도 미완료이다.

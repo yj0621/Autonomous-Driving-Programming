@@ -1,0 +1,31 @@
+{
+  "purpose": "diagnosis only; legacy adapter is not an official submission option",
+  "image": "sha256:65766c98515b5993a92bea2930e983eeece0d51d0f8dd3dbd1573226a3bc6075",
+  "seed": 601512,
+  "obstacles": 1,
+  "map": "berlin",
+  "start": "same development public map start",
+  "cpu_affinity": "0-3",
+  "network": "none",
+  "sensor_noise": "no extra synthetic stress for both arms",
+  "model": "4bf7aed332a019c7b9c9eaa64039cb38a0fd20925edd719dd7a57a2095280e9f",
+  "observation_pairing": "reliable_registered_scan",
+  "limit_s": 180,
+  "max_laps": 10,
+  "order": [
+    "native",
+    "timed",
+    "legacy_unpaced",
+    "native_single",
+    "native_async",
+    "native_unrestricted"
+  ],
+  "simultaneous_runs": 1,
+  "supplemental": {
+    "native_single": "unmodified GymBridge class via standard single-threaded external executor; no callback overrides or extra GT topics",
+    "native_async": "stock original executable, DDS asynchronous publisher environment only",
+    "native_unrestricted": "stock original executable, no CPU affinity restriction"
+  },
+  "initial_obstacle_layout": "lap 0 [spread:0.5 forced:1:0.30 either:1:0.20]: 1 obstacles \u2014 s027d+00t2[LEFT sev 0.37 vis 10.2]",
+  "target_lab_logical_cpus": 16
+}

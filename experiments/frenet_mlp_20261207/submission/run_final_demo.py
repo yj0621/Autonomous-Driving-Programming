@@ -70,7 +70,11 @@ def main():
     meta = dict(seed=args.seed, num_obstacles=args.obstacles, start_pose=pose,
                 pose_source='sensor', development_start=args.development_start,
                 evaluation_fixed_configuration=dict(mode='frenet-mlp', model_sha256=digest(WEIGHTS),
-                    simulator='provided f1tenth_gym_ros/gym_bridge', sim_config_sha256=digest(config),
+                    simulator='provided GymBridge class + SingleThreadedExecutor',
+                    executor_sha256=digest(HERE/'native_single_executor.py'),
+                    localizer_sha256=digest(PROJECT/'sensor_localization.py'),
+                    localizer_core_sha256=digest(PROJECT/'sensor_localization_core.py'),
+                    sim_config_sha256=digest(config),
                     map='berlin', action_dt_s=.1, horizon=8, execution_steps=1,
                     inference_device='cpu', latency_compensation=True, stress=args.stress,
                     pose_source='sensor', observation_pairing='reliable_registered_scan', auto_reset=False))
@@ -107,8 +111,10 @@ def main():
     signal.signal(signal.SIGTERM, signal_handler)
     status=1
     try:
-        # Only the installed package entry point is used. Never touch simulator files.
-        spawn('simulator',['ros2','run','f1tenth_gym_ros','gym_bridge','--ros-args',
+        # Use the original installed GymBridge class without subclassing it,
+        # replacing callbacks, changing timers or adding GT publications.
+        # This external executor choice requires evaluator confirmation.
+        spawn('simulator',[sys.executable,str(HERE/'native_single_executor.py'),'--ros-args',
             '-r','__node:=bridge','-r','/tf:=/evaluation/tf_GT','-r','/tf_static:=/evaluation/tf_static_GT',
             '--params-file',str(config),'-p',f'map_path:={MAP/"berlin.yaml"}',
             '-p',f'sim_params:={BUNDLE/"sim_params.yaml"}','-p','kb_teleop:=false'])

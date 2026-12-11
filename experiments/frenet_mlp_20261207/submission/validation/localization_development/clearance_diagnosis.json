@@ -1,0 +1,14 @@
+{
+  "attempts": 3872,
+  "rejected": 339,
+  "only_positive_center_clearance": 339,
+  "captured_rejected_frames_with_points": 96,
+  "replay_same_decision_as_logged": 96,
+  "replay_old_reject_new_accept": 96,
+  "pose_fit_unchanged_on_all_replayed_frames": true,
+  "baseline_first_rejection": {
+    "inlier_fraction": 0.706766917293233,
+    "median_map_distance_m": 0.12738599214988489,
+    "body_clearance_m": 0.021314045286279282
+  }
+}

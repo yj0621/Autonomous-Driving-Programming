@@ -1,0 +1,20 @@
+multiprocessing.cpu_count() 32 sched_getaffinity {0, 1, 2, 3}
+    def __init__(self, num_threads: int = None, *, context: Context = None) -> None:
+        super().__init__(context=context)
+        if num_threads is None:
+            try:
+                num_threads = multiprocessing.cpu_count()
+            except NotImplementedError:
+                num_threads = 1
+        self._futures = []
+        self._executor = ThreadPoolExecutor(num_threads)
+
+31:from rclpy.callback_groups import ReentrantCallbackGroup
+204:        cb_group1= ReentrantCallbackGroup()
+205:        self.drive_timer = self.create_timer(0.01, self.drive_timer_callback, callback_group=cb_group1)
+207:        self.timer = self.create_timer(0.01, self.timer_callback, callback_group=cb_group1)
+639:    executor = MultiThreadedExecutor()
+314c407acf307145f62b9874afaa0d84030752fd2fe0c01d50ea274a771d2462  /home/misys/forza_ws/race_stack/base_system/f110_simulator/f1tenth_gym_ros/f1tenth_gym_ros/gym_bridge.py
+RMW_FASTRTPS_PUBLICATION_MODE
+ASYNCHRONOUS
+Value %s unknown for environment variable RMW_FASTRTPS_PUBLICATION_MODE. Using default SYNCHRONOUS publishing mode.

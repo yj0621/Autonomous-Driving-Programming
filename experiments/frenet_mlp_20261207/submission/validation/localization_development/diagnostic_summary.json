@@ -1,0 +1,54 @@
+{
+  "baseline": {
+    "attempts": 3872,
+    "accepted": 3533,
+    "rejected": 339,
+    "positive_center_clearance_only_rejections": 339,
+    "newly_eligible_near_wall_accepted": 0,
+    "closest_accepted_center": 0.1200773040620262,
+    "terminal_silence_s": {
+      "scan": 0.008,
+      "estimated_odom": 0.054,
+      "controller_debug": 0.088
+    }
+  },
+  "candidate_obs1": {
+    "attempts": 3601,
+    "accepted": 3601,
+    "rejected": 0,
+    "positive_center_clearance_only_rejections": 0,
+    "newly_eligible_near_wall_accepted": 0,
+    "closest_accepted_center": 0.1661578915377952,
+    "terminal_silence_s": {
+      "scan": 0.004,
+      "estimated_odom": 0.021,
+      "controller_debug": 0.012
+    }
+  },
+  "candidate_obs3": {
+    "attempts": 3601,
+    "accepted": 3601,
+    "rejected": 0,
+    "positive_center_clearance_only_rejections": 0,
+    "newly_eligible_near_wall_accepted": 1,
+    "closest_accepted_center": 0.11955049808942861,
+    "terminal_silence_s": {
+      "scan": 0.002,
+      "estimated_odom": 0.047,
+      "controller_debug": 0.04
+    }
+  },
+  "candidate_obs5": {
+    "attempts": 3601,
+    "accepted": 3601,
+    "rejected": 0,
+    "positive_center_clearance_only_rejections": 0,
+    "newly_eligible_near_wall_accepted": 0,
+    "closest_accepted_center": 0.12164800102725158,
+    "terminal_silence_s": {
+      "scan": 0.009,
+      "estimated_odom": 0.016,
+      "controller_debug": 0.051
+    }
+  }
+}
