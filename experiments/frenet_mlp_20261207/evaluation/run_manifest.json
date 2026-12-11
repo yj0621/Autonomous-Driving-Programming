@@ -1,0 +1,50 @@
+{
+  "jobs": [
+    [
+      601512,
+      1
+    ],
+    [
+      601512,
+      3
+    ],
+    [
+      601512,
+      5
+    ],
+    [
+      601521,
+      1
+    ],
+    [
+      601521,
+      3
+    ],
+    [
+      601521,
+      5
+    ]
+  ],
+  "source": "/home/kun/kun_ssd/autocar-migration/shared_dir/frenet_wall_grid_holdout_20261206/project",
+  "weights_sha256": "4bf7aed332a019c7b9c9eaa64039cb38a0fd20925edd719dd7a57a2095280e9f",
+  "baseline": "/home/kun/kun_ssd/autocar-migration/shared_dir/frenet_balanced_teacher_holdout_20261206",
+  "image": "sha256:f172ea3edc4f333be56cc6ce2a2b6a623eaa6d764d89ced926c6e8c69420e264",
+  "simultaneous_runs": 1,
+  "cpu_limit_per_run": 3,
+  "train_seeds": [
+    601401,
+    601403,
+    601415,
+    601417,
+    601422,
+    601426,
+    601462,
+    601464
+  ],
+  "validation_seeds": [
+    601409
+  ],
+  "mode": "frenet-mlp",
+  "map": "berlin",
+  "headless": true
+}

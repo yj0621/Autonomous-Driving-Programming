@@ -1,0 +1,115 @@
+{
+  "seeds": [
+    601526,
+    601531,
+    601536
+  ],
+  "results": [
+    {
+      "obstacles": 1,
+      "model": {
+        "mean_laps": 7.666666666666667,
+        "highest_laps": 9,
+        "best_lap_s": 17.9,
+        "best_seed": 601536,
+        "conflicts": 0,
+        "all_laps": [
+          8,
+          6,
+          9
+        ]
+      },
+      "mpcc": {
+        "mean_laps": 8.0,
+        "highest_laps": 8,
+        "best_lap_s": 16.88,
+        "best_seed": 601531,
+        "conflicts": 0,
+        "all_laps": [
+          8,
+          8,
+          8
+        ]
+      },
+      "paired_lap_delta": {
+        "601526": 0,
+        "601531": -2,
+        "601536": 1
+      },
+      "equal_lap_time_delta_s": {
+        "601526": -0.8900000000000006
+      }
+    },
+    {
+      "obstacles": 3,
+      "model": {
+        "mean_laps": 6.666666666666667,
+        "highest_laps": 7,
+        "best_lap_s": 20.3,
+        "best_seed": 601531,
+        "conflicts": 0,
+        "all_laps": [
+          7,
+          7,
+          6
+        ]
+      },
+      "mpcc": {
+        "mean_laps": 5.333333333333333,
+        "highest_laps": 8,
+        "best_lap_s": 18.15,
+        "best_seed": 601531,
+        "conflicts": 0,
+        "all_laps": [
+          7,
+          8,
+          1
+        ]
+      },
+      "paired_lap_delta": {
+        "601526": 0,
+        "601531": -1,
+        "601536": 5
+      },
+      "equal_lap_time_delta_s": {
+        "601526": 1.6000000000000014
+      }
+    },
+    {
+      "obstacles": 5,
+      "model": {
+        "mean_laps": 5.0,
+        "highest_laps": 7,
+        "best_lap_s": 18.96,
+        "best_seed": 601526,
+        "conflicts": 0,
+        "all_laps": [
+          7,
+          7,
+          1
+        ]
+      },
+      "mpcc": {
+        "mean_laps": 7.0,
+        "highest_laps": 7,
+        "best_lap_s": 16.9,
+        "best_seed": 601526,
+        "conflicts": 0,
+        "all_laps": [
+          7,
+          7,
+          7
+        ]
+      },
+      "paired_lap_delta": {
+        "601526": 0,
+        "601531": 0,
+        "601536": -6
+      },
+      "equal_lap_time_delta_s": {
+        "601526": 2.0600000000000023,
+        "601531": -0.8500000000000014
+      }
+    }
+  ]
+}

@@ -1,0 +1,155 @@
+{
+  "weights_sha256": "4bf7aed332a019c7b9c9eaa64039cb38a0fd20925edd719dd7a57a2095280e9f",
+  "weights": {
+    "prebrake": "4bf7aed332a019c7b9c9eaa64039cb38a0fd20925edd719dd7a57a2095280e9f"
+  },
+  "candidate_file_sha256": {
+    "team_materials/tln_first_run/experiments/tln_fresh/revision_dynamic_v5/frenet_mlp_weights.npz": "4bf7aed332a019c7b9c9eaa64039cb38a0fd20925edd719dd7a57a2095280e9f",
+    "team_materials/tln_first_run/experiments/tln_fresh/revision_dynamic_v5/geometry_from_scan.py": "5a25aa16b9d02cd4c0d208bbe114a997ce2311007744e9c054ad4387a819badc",
+    "team_materials/tln_first_run/experiments/tln_fresh/revision_dynamic_v5/inputs.py": "a12f67f789d5b223b3ad93724e04ca62981c0a8f3030a6c7ad090dafd93a5dfb",
+    "team_materials/tln_first_run/experiments/tln_fresh/revision_dynamic_v5/launch_decode.py": "140de0aa92f32edc9e4f56c93fb21e3296626049b9ef872d515ad2983f37c571",
+    "team_materials/tln_first_run/experiments/tln_fresh/revision_dynamic_v5/frenet_mlp.py": "9860ba54f5eb612c85e9a7327268220580d4ec10930fd96809fbaad0ef9e7987",
+    "team_materials/tln_first_run/experiments/tln_fresh/revision_dynamic_v5/motion_decoder.py": "0d8b7907e2cad0bb4024dcd129eb76d454f35ab0ba752d47e9819b75808861b5",
+    "team_materials/tln_first_run/experiments/tln_fresh/revision_dynamic_v5/collision_geometry.py": "de44861d60cc1b1523eee4c6a1f302e94036491eef27b3a0ab18678d2b9df696"
+  },
+  "teacher_source": "/home/kun/kun_ssd/autocar-migration/shared_dir/frenet_absolute_guard_20261206/project",
+  "sensor_noise": {
+    "imu_yaw_rate_sd_rad_s": 0.025,
+    "imu_accel_sd_m_s2": 0.1,
+    "odom_xy_sd_m": 0.012,
+    "odom_yaw_sd_rad": 0.012,
+    "odom_speed_sd_m_s": 0.035,
+    "odom_rate_sd_rad_s": 0.025,
+    "odom_pose_ar1": 0.85,
+    "imu_rng": 901,
+    "odom_rng": 902
+  },
+  "placement_manifest": "/home/kun/kun_ssd/autocar-migration/shared_dir/frenet_wall_grid_dev_20261206/reserved_next_layouts.json",
+  "train_seeds": [
+    601401,
+    601403,
+    601415,
+    601417,
+    601422,
+    601426,
+    601462,
+    601464
+  ],
+  "val_seeds": [
+    601409
+  ],
+  "jobs": [
+    [
+      601526,
+      1,
+      "prebrake"
+    ],
+    [
+      601526,
+      1,
+      "teacher"
+    ],
+    [
+      601526,
+      3,
+      "prebrake"
+    ],
+    [
+      601526,
+      3,
+      "teacher"
+    ],
+    [
+      601526,
+      5,
+      "prebrake"
+    ],
+    [
+      601526,
+      5,
+      "teacher"
+    ],
+    [
+      601531,
+      1,
+      "prebrake"
+    ],
+    [
+      601531,
+      1,
+      "teacher"
+    ],
+    [
+      601531,
+      3,
+      "prebrake"
+    ],
+    [
+      601531,
+      3,
+      "teacher"
+    ],
+    [
+      601531,
+      5,
+      "prebrake"
+    ],
+    [
+      601531,
+      5,
+      "teacher"
+    ],
+    [
+      601536,
+      1,
+      "prebrake"
+    ],
+    [
+      601536,
+      1,
+      "teacher"
+    ],
+    [
+      601536,
+      3,
+      "prebrake"
+    ],
+    [
+      601536,
+      3,
+      "teacher"
+    ],
+    [
+      601536,
+      5,
+      "prebrake"
+    ],
+    [
+      601536,
+      5,
+      "teacher"
+    ]
+  ],
+  "protected_files": {
+    "/home/kun/kun_ssd/autocar-migration/shared_dir/frenet_lidar_approach_20261206/verified_closed_loop.json": "20a3a352a89aefd59b5cd7fa74e8304109b3b34fd7ffd7cc6d176919a7423c71",
+    "/home/kun/kun_ssd/autocar-migration/shared_dir/frenet_lidar_refit_20261206/verified_closed_loop.json": "6f48820b10425792dd78bf1a13adc5f0eeea0daaa2b3deb3c6c76946b6936da5",
+    "/home/kun/kun_ssd/autocar-migration/shared_dir/frenet_lidar_approach_20261206/project/team_materials/tln_first_run/experiments/tln_fresh/revision_dynamic_v5/frenet_mlp_weights.npz": "840aebb48c04508cb344825c7cacf750aacd6afda95ca7d71be002d2f09cfb7f"
+  },
+  "fresh_seeds": [
+    601465,
+    601469,
+    601475
+  ],
+  "development_only": false,
+  "weight_only_baseline": "/home/kun/kun_ssd/autocar-migration/shared_dir/frenet_brake_approach_20261206",
+  "change": "Rehearsal training with 123 MPCC-certified approach and stopped samples, plus actuator-limited launch decoder",
+  "frozen_project": "/home/kun/kun_ssd/autocar-migration/shared_dir/frenet_wall_grid_dev_20261206/project",
+  "reserved_seeds": [
+    601526,
+    601531,
+    601536
+  ],
+  "container_image_id": "sha256:f172ea3edc4f333be56cc6ce2a2b6a623eaa6d764d89ced926c6e8c69420e264",
+  "simultaneous_runs": 2,
+  "cpu_limit_per_run": 3
+}
