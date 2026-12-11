@@ -1,0 +1,85 @@
+[
+  {
+    "seed": 601462,
+    "obstacles": 1,
+    "split": "train",
+    "rows": 1473,
+    "source": "/home/kun/kun_ssd/autocar-migration/shared_dir/frenet_prebrake_supervision_20261206/frenet_prebrake_601462_teacher_1/shared/tln_runs/tln_20261206_164846_106063",
+    "source_sha256": "4c93908b80cfc9e63fb29e74ae76b4924a75488d1eb72d2b5e1b0eacf0c2366c",
+    "bundle_sha256": "4a1e57fc5ed0c05cb2d0ac39b7c62035943d18c0e24338219135d470101ab867",
+    "samples_sha256": "f05936d704ebeb32264979bd95074201593af54ff0a3b683fed8da231d6de02e",
+    "data_path": "/home/kun/kun_ssd/autocar-migration/shared_dir/frenet_balanced_teacher_dev_20261206/601462_obs1/motion.npz",
+    "data_sha256": "7e486cb8a553ab8018affb051622c9f09909b5f272aa084b0187ab312bc32d7e",
+    "replay": {
+      "frames": 1814,
+      "command_match": 1511,
+      "plan_match": 1510,
+      "included": 1473,
+      "reference_refined": 1,
+      "standalone_path_mismatch": 36,
+      "replay_mismatch": 304
+    }
+  },
+  {
+    "seed": 601462,
+    "obstacles": 3,
+    "split": "train",
+    "rows": 1195,
+    "source": "/home/kun/kun_ssd/autocar-migration/shared_dir/frenet_prebrake_supervision_20261206/frenet_prebrake_601462_teacher_3/shared/tln_runs/tln_20261206_165222_937380",
+    "source_sha256": "a1a195b4106b975b59e230095a637f737bcbc1b4cd2f949d6568c1c46166b84c",
+    "bundle_sha256": "4a1e57fc5ed0c05cb2d0ac39b7c62035943d18c0e24338219135d470101ab867",
+    "samples_sha256": "c6106b8b6ddc02b4468459cf3fd59b756c8421d05df861f6943ff6f52b71fd34",
+    "data_path": "/home/kun/kun_ssd/autocar-migration/shared_dir/frenet_balanced_teacher_dev_20261206/601462_obs3/motion.npz",
+    "data_sha256": "a5ca97521196e9850900384bd4c59cba1745d524f0543a5b9b816c3f26d15446",
+    "replay": {
+      "frames": 1813,
+      "command_match": 1196,
+      "plan_match": 1195,
+      "included": 1195,
+      "replay_mismatch": 618
+    }
+  },
+  {
+    "seed": 601464,
+    "obstacles": 1,
+    "split": "train",
+    "rows": 844,
+    "source": "/home/kun/kun_ssd/autocar-migration/shared_dir/frenet_prebrake_supervision_20261206/frenet_prebrake_601464_teacher_1/shared/tln_runs/tln_20261206_165936_910265",
+    "source_sha256": "536c9ca31abc0222b886ccb7aa887c7aeeb38752fe1453ba39df5a4b0ee15e85",
+    "bundle_sha256": "4a1e57fc5ed0c05cb2d0ac39b7c62035943d18c0e24338219135d470101ab867",
+    "samples_sha256": "2677f9d108209acb03d12639b09a44fe95bf72b45597ef60012fa19e30e3f09a",
+    "data_path": "/home/kun/kun_ssd/autocar-migration/shared_dir/frenet_balanced_teacher_dev_20261206/601464_obs1/motion.npz",
+    "data_sha256": "62d67abba6316b031ba82959ca45c3d2a2a60ae74c05abf28fb882348d03e4eb",
+    "replay": {
+      "frames": 1637,
+      "command_match": 872,
+      "plan_match": 876,
+      "included": 844,
+      "replay_mismatch": 774,
+      "no_collision_free_rollout": 1,
+      "standalone_path_mismatch": 1,
+      "guide_unavailable": 17
+    }
+  },
+  {
+    "seed": 601464,
+    "obstacles": 3,
+    "split": "train",
+    "rows": 1474,
+    "source": "/home/kun/kun_ssd/autocar-migration/shared_dir/frenet_prebrake_supervision_20261206/frenet_prebrake_601464_teacher_3/shared/tln_runs/tln_20261206_170313_606676",
+    "source_sha256": "267aec580b7d3ed8e7b579137d1b5822571a4e2c3dce68ac7a73ef563a7a6d54",
+    "bundle_sha256": "4a1e57fc5ed0c05cb2d0ac39b7c62035943d18c0e24338219135d470101ab867",
+    "samples_sha256": "a126b6c2df296e94cac5ba699338001662d130284af2af8af05c1457acf47873",
+    "data_path": "/home/kun/kun_ssd/autocar-migration/shared_dir/frenet_balanced_teacher_dev_20261206/601464_obs3/motion.npz",
+    "data_sha256": "e25c4fce6029bca72855fe32b202f448882e15847c646a44849e9cfd580815aa",
+    "replay": {
+      "frames": 1811,
+      "command_match": 1501,
+      "plan_match": 1499,
+      "included": 1474,
+      "replay_mismatch": 312,
+      "reference_refined": 1,
+      "standalone_path_mismatch": 24
+    }
+  }
+]
