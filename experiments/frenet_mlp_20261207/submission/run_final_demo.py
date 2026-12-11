@@ -12,6 +12,7 @@ import sys
 import time
 
 import yaml
+from instructor_release import ARCHIVE_SHA256, verify_release
 
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parent / 'project'
@@ -31,33 +32,22 @@ def main():
     ap.add_argument('--obstacles', type=int, choices=(1, 3, 5), required=True)
     ap.add_argument('--seed', type=int, required=True)
     ap.add_argument('--output', type=Path, required=True, help='New directory for this run')
-    start = ap.add_mutually_exclusive_group(required=True)
-    start.add_argument('--sim-config', type=Path, help='Instructor-provided fixed start sim.yaml')
-    start.add_argument('--development-start', action='store_true', help='Provisional public map start; NOT official')
-    ap.add_argument('--stress', action='store_true', help='Development-only historical fixed noise profile')
+    ap.add_argument('--stress', action='store_true',
+                    help='Development-only historical fixed noise profile; official noise is external')
     ap.add_argument('--rviz', action='store_true', help='Start visualization (requires X11)')
     args = ap.parse_args()
     if args.seed < 0:
         ap.error('provide a nonnegative seed')
-    if args.stress and not args.development_start:
-        ap.error('stress injection is development-only; official sensor noise is external')
-    if args.sim_config and not args.sim_config.is_file():
-        ap.error('instructor sim config file not found')
     if digest(WEIGHTS) != EXPECTED_WEIGHTS:
         raise RuntimeError('Frozen model checkpoint does not match expected hash')
+    official_archive = HERE/'instructor_settings/final_setting.tar.gz'
+    release_hashes = verify_release(official_archive, STACK)
+    config = STACK/'stack_master/config/SIM/sim.yaml'
+    cfg = yaml.safe_load(config.read_text())
+    params = cfg['bridge']['ros__parameters']
     out = args.output.resolve()
     out.mkdir(parents=True)
-    if args.development_start:
-        cfg = yaml.safe_load((BUNDLE / 'sim.yaml').read_text())
-        wp = json.loads((MAP / 'global_waypoints.json').read_text())['global_traj_wpnts_iqp']['wpnts'][0]
-        params = cfg['bridge']['ros__parameters']
-        params.update(sx=float(wp['x_m']), sy=float(wp['y_m']), stheta=float(wp['psi_rad']))
-        config = out / 'development_sim.yaml'
-        config.write_text(yaml.safe_dump(cfg, sort_keys=False))
-    else:
-        config = args.sim_config.resolve()
-        cfg = yaml.safe_load(config.read_text())
-        params = cfg['bridge']['ros__parameters']
+    (out/'instructor_release_hashes.json').write_text(json.dumps(release_hashes,indent=2)+'\n')
     pose = [float(params[k]) for k in ('sx','sy','stheta')]
     if not all(map(math.isfinite, pose)):
         ap.error('invalid configured public start pose')
@@ -68,13 +58,16 @@ def main():
                CUDA_VISIBLE_DEVICES='-1', OPENBLAS_NUM_THREADS='1',
                OMP_NUM_THREADS='1', NUMBA_NUM_THREADS='1', ROS_LOCALHOST_ONLY='1')
     meta = dict(seed=args.seed, num_obstacles=args.obstacles, start_pose=pose,
-                pose_source='sensor', development_start=args.development_start,
+                pose_source='sensor', development_start=False, instructor_start=True,
                 evaluation_fixed_configuration=dict(mode='frenet-mlp', model_sha256=digest(WEIGHTS),
                     simulator='provided GymBridge class + SingleThreadedExecutor',
                     executor_sha256=digest(HERE/'native_single_executor.py'),
                     localizer_sha256=digest(PROJECT/'sensor_localization.py'),
                     localizer_core_sha256=digest(PROJECT/'sensor_localization_core.py'),
-                    sim_config_sha256=digest(config),
+                    sim_config_sha256=digest(config), instructor_archive_sha256=ARCHIVE_SHA256,
+                    scorer_file_sha256=release_hashes['utilities/nodes/race_manager/race_manager/scorer.py'],
+                    scoring='same-session highest lap count then best lap time', session_max_laps=10,
+                    session_restart_back_m=3., time_limit_s=180.,
                     map='berlin', action_dt_s=.1, horizon=8, execution_steps=1,
                     inference_device='cpu', latency_compensation=True, stress=args.stress,
                     pose_source='sensor', observation_pairing='reliable_registered_scan', auto_reset=False))
@@ -117,7 +110,7 @@ def main():
         spawn('simulator',[sys.executable,str(HERE/'native_single_executor.py'),'--ros-args',
             '-r','__node:=bridge','-r','/tf:=/evaluation/tf_GT','-r','/tf_static:=/evaluation/tf_static_GT',
             '--params-file',str(config),'-p',f'map_path:={MAP/"berlin.yaml"}',
-            '-p',f'sim_params:={BUNDLE/"sim_params.yaml"}','-p','kb_teleop:=false'])
+            '-p',f'sim_params:={STACK/"install/stack_master/share/stack_master/config/SIM/sim_params.yaml"}'])
         spawn('localization',[sys.executable,str(PROJECT/'sensor_localization.py'),
             '--map-yaml',str(MAP/'berlin.yaml'),'--initial-pose',*map(str,pose),
             '--ready-file',str(out/'localization_ready'),'--drive-arm-file',str(out/'armed')])
@@ -156,11 +149,15 @@ def main():
         race_dir.mkdir()
         spawn('race_manager',['ros2','launch','race_manager','race_manager_launch.xml','map_name:=berlin',
             f'seed:={args.seed}',f'num_obstacles:={args.obstacles}',f'log_dir:={race_dir}','plot:=false'])
-        monitor=spawn('evaluator',[sys.executable,str(PROJECT/'evaluation_tester.py'),
-            '--obstacles',str(args.obstacles),'--result-dir',str(race_dir),
+        monitor=spawn('evaluator',[sys.executable,str(HERE/'session_evaluation_monitor.py'),
+            '--seed',str(args.seed),'--obstacles',str(args.obstacles),'--result-dir',str(race_dir),
             '--output',str(out/'evaluation_result.json'),'--ready-file',str(out/'evaluation_ready'),
-            '--start-timeout','90'])
+            '--arm-file',str(out/'armed'),'--start-timeout','90'])
         wait_for(lambda:(out/'evaluation_ready').exists(),60,'race manager obstacle publication')
+        wait_for(lambda:any(race_dir.glob('race_result_*.json')),30,'instructor scorer log')
+        if args.rviz:
+            score_file=sorted(race_dir.glob('race_result_*.json'))[-1]
+            spawn('official_report',['ros2','run','race_manager','report',str(score_file),'--watch'])
         audit=spawn('audit',[sys.executable,str(PROJECT/'audit_sensor_inputs.py'),'--expected-controller',
             'teammate','--require-registered-scan','--output',str(out/'sensor_input_audit.json')])
         while audit.poll() is None:
@@ -176,7 +173,7 @@ def main():
         if monitor.returncode != 0 or not (out/'evaluation_result.json').exists():
             raise RuntimeError('evaluator exited without results')
         result=json.loads((out/'evaluation_result.json').read_text())
-        print(json.dumps({k:result[k] for k in ('valid_evaluation','termination_reason',
+        print(json.dumps({k:result[k] for k in ('valid_evaluation','termination_reason','selected_session_id',
             'highest_consecutive_conflict_free_lap_count','best_lap_time_within_highest_count','collisions')},indent=2),flush=True)
         status=0 if result['valid_evaluation'] else 2
     except KeyboardInterrupt:
