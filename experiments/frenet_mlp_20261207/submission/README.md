@@ -50,7 +50,30 @@ bash ./run_final_demo.sh --sim-config /home/misys/official_sim.yaml --obstacles 
 공식 시험의 센서 노이즈는 외부 제공 센서에 적용된 상태로 사용한다.
 한 실행기에서 원본 `f1tenth_gym_ros/gym_bridge`, 센서 localization, 고정 MLP,
 원본 Race Manager 및 평가 모니터를 실행한다.
-RViz는 X11이 전달된 컨테이너에서 `--rviz` 옵션을 추가한다. X11 표시 검증은 별도 필요.
+### RViz GUI (실습실 PC의 X11 터미널에서 실행)
+
+호스트에 `xauth`가 있고 DISPLAY가 유효한 경우, X11 인증을 별도 임시 파일로
+전달한다. 다른 사용자에게 전체 X 서버 접근을 개방하는 `xhost +`는 사용하지 않는다.
+저장된 결과를 재사용하지 말고 각 주행에서 새 출력 폴더를 지정한다.
+
+```bash
+AUTHDIR=$(mktemp -d)
+touch "$AUTHDIR/Xauthority"
+xauth nlist "$DISPLAY" | sed -e 's/^..../ffff/' | xauth -f "$AUTHDIR/Xauthority" nmerge -
+chmod 644 "$AUTHDIR/Xauthority"
+docker run --rm -it --network none \
+  -e DISPLAY="$DISPLAY" -e XAUTHORITY=/tmp/frenet.Xauthority \
+  -e QT_X11_NO_MITSHM=1 -e LIBGL_ALWAYS_SOFTWARE=1 \
+  -v /tmp/.X11-unix:/tmp/.X11-unix:ro \
+  -v "$AUTHDIR/Xauthority:/tmp/frenet.Xauthority:ro" \
+  --entrypoint bash misys:final_demo
+# 컨테이너에서 위 레이스 실행기에 --rviz 옵션 추가.
+# exit로 컨테이너 종료 후 호스트에서:
+rm -f "$AUTHDIR/Xauthority"
+rmdir "$AUTHDIR"
+```
+
+서버의 headless 검증과 별도로 실습실 Rootless Docker/X11에서 표시를 확인해야 한다.
 
 ### 깨끗한 강사 이미지에 같은 코드 설치
 

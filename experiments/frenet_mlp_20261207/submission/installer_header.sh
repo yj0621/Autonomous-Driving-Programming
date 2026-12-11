@@ -46,6 +46,11 @@ set -e
 exec bash /home/misys/frenet_mlp_source/experiments/frenet_mlp_20261207/submission/run_final_demo.sh "$@"
 RUNNER
 chmod 755 "$ROOT/run_final_demo.sh"
+if [ "$(readlink -f "$0")" != "$ROOT/install_final_demo.sh" ]; then
+  cp "$0" "$ROOT/install_final_demo.sh"
+fi
+chmod 755 "$ROOT/install_final_demo.sh"
+chown misys:misys "$ROOT/install_final_demo.sh"
 chown -R misys:misys "$REPO"
 chown misys:misys "$ROOT/README.md" "$ROOT/git_commit_history.txt" "$ROOT/run_final_demo.sh"
 # Verify user-site packages as the original image user; installation uses no network.

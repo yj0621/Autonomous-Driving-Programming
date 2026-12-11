@@ -126,7 +126,25 @@ def main():
                 '-p',f'yaml_filename:={MAP/"berlin.yaml"}'])
             spawn('map_lifecycle',['ros2','run','nav2_lifecycle_manager','lifecycle_manager','--ros-args',
                 '-p','autostart:=true','-p',"node_names:=['map_server']"])
-            spawn('rviz',['rviz2','-d',str(BUNDLE/'tln_random_demo.rviz')])
+            robot = subprocess.check_output(['xacro', str(STACK /
+                'base_system/f110_simulator/f1tenth_gym_ros/config/ego_racecar.xacro')],
+                env=env, text=True)
+            robot_params = out/'robot_description.yaml'
+            robot_params.write_text(yaml.safe_dump({'robot_state_publisher': {
+                'ros__parameters': {'robot_description': robot}}}, sort_keys=False))
+            spawn('robot_state_publisher',['ros2','run','robot_state_publisher','robot_state_publisher',
+                '--ros-args','--params-file',str(robot_params),'-r','/robot_description:=/ego_robot_description'])
+            view = yaml.safe_load((BUNDLE/'tln_random_demo.rviz').read_text())
+            points = json.loads((MAP/'global_waypoints.json').read_text())['global_traj_wpnts_iqp']['wpnts']
+            xs = [p['x_m'] for p in points]
+            ys = [p['y_m'] for p in points]
+            camera = view['Visualization Manager']['Views']['Current']
+            camera['Focal Point'] = {'X':(min(xs)+max(xs))/2,'Y':(min(ys)+max(ys))/2,'Z':0.0}
+            camera['Distance'] = 1.7*max(max(xs)-min(xs),max(ys)-min(ys))+5
+            rviz_file = out/'berlin.rviz'
+            rviz_file.write_text(yaml.safe_dump(view,sort_keys=False))
+            spawn('rviz',[sys.executable,str(PROJECT/'rviz_safe.py'),'run','--fullscreen','off','--',
+                'rviz2','-d',str(rviz_file)])
         race_dir=out/'race_result'
         race_dir.mkdir()
         spawn('race_manager',['ros2','launch','race_manager','race_manager_launch.xml','map_name:=berlin',
