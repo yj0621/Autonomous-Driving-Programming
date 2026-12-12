@@ -56,7 +56,10 @@ class FrenetMLP:
         ref = self.planner.reference(planned, obstacles, progress,
                                      force_connector=restart and not had_connector)
         if ref is None:
-            return np.array([previous[0], 0.]), {'status': 'guide_unavailable'}
+            return np.array([previous[0], 0.]), {
+                'status': 'guide_unavailable',
+                'reference_failure': self.planner.reference_failure,
+            }
         repair = "not_needed"
         if self.planner.guide_kind == "forward_connector":
             if geometry is None:

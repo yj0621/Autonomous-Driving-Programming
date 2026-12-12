@@ -1,4 +1,4 @@
-# Frenet MLP — 2026-12-11 강사 최신 설정 반영 제출 후보
+# Frenet MLP v5 제출용 이미지
 
 > 강사 제공 `final_setting.tar.gz`(2026-12-11)을 그대로 설치했다.
 > 원본 GymBridge 클래스의 외부 ROS 2 SingleThreadedExecutor 사용 허용 여부와
@@ -104,7 +104,8 @@ rmdir "$AUTHDIR"
 docker run --name frenet_install_check -dit --network none --entrypoint bash misys:forza_full
 docker cp install_final_demo.sh frenet_install_check:/tmp/install_final_demo.sh
 docker exec -u 0 frenet_install_check bash /tmp/install_final_demo.sh
-docker exec frenet_install_check bash /home/misys/run_final_demo.sh --help
+docker exec -u misys -w /home/misys frenet_install_check bash ./run_final_demo.sh --help
+docker exec -u misys -w /home/misys frenet_install_check bash ./run_final_demo.sh --stress --obstacles 3 --seed 601512 --output /home/misys/eval_clean_install
 ```
 
 기존 타인 컨테이너에는 적용하지 않는다.
@@ -123,8 +124,12 @@ docker exec frenet_install_check bash /home/misys/run_final_demo.sh --help
   동일 세션 지표를 읽는 외부 monitor. 내부 scorer 수정 없음.
 - `submission/native_single_executor.py`: 원본 GymBridge 클래스만 표준 단일
   Executor에 등록. 기존 TimedBridge는 역사적 코드이며 실제 실행되지 않는다.
-- `project/sensor_localization_core.py`: 위치 추정의 자유 공간 유효성과
-  기존 차량 footprint 안전 검사 분리.
+- `project/sensor_localization.py`와 `project/sensor_localization_core.py`는
+  주행 중 LiDAR 지도 정합의 옆방향 보정이 모호할 때 IMU 기반 예측을 유지한다.
+- `project/team_materials/tln_first_run/experiments/tln_fresh/revision_dynamic_v5/`의
+  `forward_connector.py`, `sampled_mpcc.py`, `frenet_mlp.py`는 벽 여유가 큰
+  전방 경로를 우선 탐색하고 현재 차량 자세에서 저장된 경로까지 안전하게
+  이어지는지 확인한다.
 - `/home/misys/run_final_demo.sh`, README, 설치 스크립트, Git 이력.
 
 F1Tenth Gym 내부와 강사 제공 Race Manager 내용을 우리 스스로 수정하지 않는다.
@@ -149,8 +154,18 @@ F1Tenth Gym 내부와 강사 제공 Race Manager 내용을 우리 스스로 수�
 
 ## [자체 평가 결과]
 
-이전 개선 이미지에서 공개 개발 seed 601512, 구버전 시작 설정으로 얻은
-참고 결과는 1/3/5개 조건 각각 8/7/7랩, 17.331/18.910/19.931초였다.
-이 수치는 최신 강사 설정의 공식 평가 또는 영상 결과가 아니다.
-새 출발점와 session scoring 조건의 이미지 검증 결과를 별도 기록하고,
-제출 전 실제 final_demo.mp4 및 발표 PDF와 동일한 자체평가 수치로 갱신한다.
+강사 출발 포즈와 최신 Race Manager를 적용한 v5 개발 검증 결과다.
+Berlin에서 개발 시드 601512와 고정 개발 센서 노이즈를 사용해 각 조건을
+180초씩 주행했다. 세 조건 모두 충돌과 수동 재배치가 없었다.
+
+| 항목 | 값 |
+|---|---:|
+| `obs1_best_lap_time` | 18.700초 |
+| `obs1_highest_lap_count` | 8랩 |
+| `obs3_best_lap_time` | 20.351초 |
+| `obs3_highest_lap_count` | 8랩 |
+| `obs5_best_lap_time` | 21.740초 |
+| `obs5_highest_lap_count` | 7랩 |
+
+최고 랩타임은 각 조건에서 가장 많은 랩을 완주한 세션의 기록이다.
+실습실 평가는 전달받은 비공개 시드와 강사 센서 노이즈 설정을 사용한다.

@@ -12,7 +12,7 @@ from frenet_guide import FrenetGuide
 from scipy.interpolate import PchipInterpolator
 from world import ROOT
 from collision_geometry import WALL_MARGIN, OBSTACLE_COMFORT, WHEELBASE, footprint_gaps
-from forward_connector import connect
+from forward_connector import PREFERRED_WALL_CLEARANCE, connect
 def perceived_geometry(w,state,scan,obstacles):
  boxes=np.array([[b['x'],b['y'],b.get('theta',0),b.get('half_size',.18)] for b in obstacles],float).reshape(-1,4);r=np.asarray(scan,dtype=float);a=np.linspace(-2.35,2.35,len(r))+state[4];origin=state[:2]+.27*np.array([np.cos(state[4]),np.sin(state[4])]);points=origin+r[:,None]*np.c_[np.cos(a),np.sin(a)];valid=np.isfinite(points).all(1)&np.isfinite(r)&(r>.05)&(r<7.)
  points=points[valid];points=points[w.clearance(points[:,0],points[:,1])>.10]
@@ -100,19 +100,52 @@ def reference_safe(reference,body_yaw,sdf,origin,resolution,obstacles):
   # every dynamic rollout; do not reject an otherwise usable reference here.
   if wall<0. or obstacle<0.:return False
  return True
+def connector_reference(path, progress, sdf, origin, resolution, boxes):
+ arc = np.r_[0., np.cumsum(np.linalg.norm(np.diff(path[:, :2], axis=0), axis=1))]
+ distances = np.linspace(0., arc[-1], int(np.ceil(arc[-1] / .06)) + 1)
+ body = np.interp(distances, arc, np.unwrap(path[:, 2]))
+ smoothed = PchipInterpolator(arc, path[:, :2], axis=0)(distances)
+ # Cubic interpolation can leave the corridor of the checked motion
+ # primitives. Try their polyline before discarding the search result.
+ polyline = np.column_stack([np.interp(distances, arc, axis) for axis in path[:, :2].T])
+ for xy in (smoothed, polyline):
+  direction = np.gradient(xy, distances, axis=0)
+  angle = np.unwrap(np.arctan2(direction[:, 1], direction[:, 0]))
+  curvature = np.gradient(angle, distances) / np.maximum(np.linalg.norm(direction, axis=1), .2)
+  cap = np.minimum(.9, np.sqrt(2. * 1.5 * (arc[-1] - distances)))
+  reference = np.c_[xy, angle, curvature, cap, progress + distances]
+  if reference_safe(reference, body, sdf, origin, resolution, boxes):
+   return reference, body
+ return None, None
+
+
 class SampledMPCC:
  def __init__(self,w,cruise=5.0,seed=123):
   self.w=w;self.cruise=cruise;cfg=yaml.safe_load((ROOT/'sim_params.yaml').read_text());keys=['mu','C_Sf','C_Sr','lf','lr','h','m','I','s_min','s_max','sv_min','sv_max','v_switch','a_max','v_min','v_max'];self.params=np.array([cfg[k] for k in keys],float);self.guide=FrenetGuide(w);self.previous=np.zeros(2);self.accel=0.;self.last_v=0.;self.knots=np.zeros((6,2));self.rng=np.random.default_rng(seed);self.s=None;self.last_plan=None;self.connector_reference=None;self.connector_body_yaw=None;self.reference_reused=False;self.stopped_updates=0;self.cached_guide_kind=None
  def reference(self,state,obstacles,s,force_connector=False):
-  w=self.w;boxes=np.array([[b['x'],b['y'],b.get('theta',0.),b.get('half_size',.15)] for b in obstacles],float).reshape(-1,4);self.reference_reused=False
+  w=self.w;boxes=np.array([[b['x'],b['y'],b.get('theta',0.),b.get('half_size',.15)] for b in obstacles],float).reshape(-1,4)
+  origin=np.array(w.mapcfg['origin'][:2]);resolution=w.mapcfg['resolution']
+  self.reference_reused=False;self.reference_failure=None
   if self.connector_reference is not None and not force_connector:
    cached=self.connector_reference;index=int(np.argmin(np.sum((cached[:,:2]-state[:2])**2,axis=1)));tail=cached[index:].copy();body=self.connector_body_yaw[index:]
    lateral_error=float(np.linalg.norm(tail[0,:2]-state[:2]));heading_error=(state[4]-body[0]+np.pi)%(2*np.pi)-np.pi
    # Both guide kinds retain a safe corridor instead of changing obstacle
    # sides on small observation updates. Fast DP paths need enough remaining
    # distance for the 2.4 s rollout; low-speed connectors retain their 3 m gate.
-   required_extent=3. if self.cached_guide_kind=='forward_connector' else max(3.,2.4*max(state[3],0.)+.6)
-   if tail[-1,5]-tail[0,5]>=required_extent and lateral_error<.30 and abs(heading_error)<.6 and reference_safe(tail,body,w.signed,np.array(w.mapcfg['origin'][:2]),w.mapcfg['resolution'],boxes):
+   is_connector=self.cached_guide_kind=='forward_connector'
+   required_extent=3. if is_connector else max(3.,2.4*max(state[3],0.)+.6)
+   # A clear cached path may start across a wall or obstacle from the current
+   # pose. Revalidate the join before reusing the tail.
+   join_safe=True
+   if is_connector:
+    join=np.zeros((3,6))
+    join[:,:2]=np.linspace(state[:2],tail[0,:2],3)
+    angles=body[0]+np.linspace(heading_error,0.,3)
+    join_safe=reference_safe(join,angles,w.signed,origin,resolution,boxes)
+   if (tail[-1,5]-tail[0,5]>=required_extent and join_safe
+       and lateral_error<(.14 if is_connector else .30)
+       and abs(heading_error)<(.35 if is_connector else .6)
+       and reference_safe(tail,body,w.signed,origin,resolution,boxes)):
     tail[:,5]+=s-tail[0,5];self.connector_reference=tail.copy();self.connector_body_yaw=body.copy();self.guide_kind=self.cached_guide_kind;self.reference_reused=True
     return tail
   self.connector_reference=None;self.connector_body_yaw=None
@@ -122,20 +155,27 @@ class SampledMPCC:
   # that corner early, and do not switch back to another truncated path while
   # following a connector. A full lateral route remains the preferred guide.
   if force_connector or not ok or ss[-1]-s<8.9:
-   preview=s+np.arange(0.,6.01,.1);road=np.c_[w.xy(preview),w.tangent(preview)];boxes=np.array([[b['x'],b['y'],b.get('theta',0.),b.get('half_size',.15)] for b in obstacles],float).reshape(-1,4)
-   path=connect(state,road,w.signed,np.array(w.mapcfg['origin'][:2]),w.mapcfg['resolution'],boxes)
-   # A partial connector can end in a forward-only trap. Commit only a full
-   # search horizon; stop before entering an unconnected prefix.
-   if len(path)<41:return None
-   self.guide_kind='forward_connector';arc=np.r_[0.,np.cumsum(np.linalg.norm(np.diff(path[:,:2],axis=0),axis=1))];dense=np.arange(0.,arc[-1]+.001,.06);xy=PchipInterpolator(arc,path[:,:2],axis=0)(dense)
-   # Contour/heading errors use the direction of centre motion, not body yaw.
-   # The connector's slip-aware translation makes those directions differ.
-   derivative=np.gradient(xy,.06,axis=0);angle=np.unwrap(np.arctan2(derivative[:,1],derivative[:,0]));curv=np.gradient(angle,.06)/np.maximum(np.linalg.norm(derivative,axis=1),.2);cap=np.full(len(dense),.9);cap[-1]=0.
-   for i in range(len(cap)-2,-1,-1):cap[i]=min(cap[i],np.sqrt(cap[i+1]**2+2*1.5*.06))
-   reference=np.c_[xy,angle,curv,cap,s+dense];body=np.interp(dense,arc,np.unwrap(path[:,2]))
-   if not reference_safe(reference,body,w.signed,np.array(w.mapcfg['origin'][:2]),w.mapcfg['resolution'],boxes):return None
-   self.connector_reference=reference.copy();self.connector_body_yaw=body.copy();self.cached_guide_kind=self.guide_kind
-   return reference
+   wall, obstacle=footprint_gaps(state,w.signed,origin,resolution,boxes)
+   if wall<0. or obstacle<0.:
+    self.reference_failure='initial_wall_overlap' if wall<0. else 'initial_obstacle_overlap'
+    return None
+   preview=s+np.arange(0.,6.01,.1);road=np.c_[w.xy(preview),w.tangent(preview)]
+   self.reference_failure='connector_horizon'
+   # Prefer clearance for tracking error. A tight corridor can still be
+   # feasible under the physical envelope and its existing map/box buffers.
+   for wall_floor in (PREFERRED_WALL_CLEARANCE,WALL_MARGIN,0.):
+    path=connect(state,road,w.signed,origin,resolution,boxes,wall_floor)
+    if len(path)<41:
+     continue
+    reference,body=connector_reference(path,s,w.signed,origin,resolution,boxes)
+    if reference is None:
+     self.reference_failure='connector_dense_clearance'
+     continue
+    self.guide_kind='forward_connector'
+    self.connector_reference=reference.copy();self.connector_body_yaw=body.copy();self.cached_guide_kind=self.guide_kind
+    self.reference_failure=None
+    return reference
+   return None
   extent=min(8.4,ss[-1]-s);dense=s+np.arange(0,extent+.001,.06);offset=PchipInterpolator(ss,d)(dense);xy=w.xy(dense)+w.normal(dense)*offset[:,None];derivative=np.gradient(xy,.06,axis=0);angle=np.unwrap(np.arctan2(derivative[:,1],derivative[:,0]));curv=np.gradient(angle,.06)/np.maximum(np.linalg.norm(derivative,axis=1),.2);cap=np.minimum(self.cruise,np.sqrt(2.1/np.maximum(abs(curv),.025)))
   if ss[-1]-s<8.9:cap[-1]=0.
   # Use distance along the driven reference, including lateral detours.

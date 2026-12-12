@@ -51,6 +51,7 @@ class SensorLocalization(Node):
         self.imu_time = None
         self.previous_stamp = None
         self.last_publish = None
+        self.last_fit_stamp = None
         self.tracking_frames = 0
         self.last_valid_wall_time = None
         self.latest_drive = None
@@ -100,6 +101,7 @@ class SensorLocalization(Node):
         self.pose = pose
         self.velocity = 0.0
         self.previous_stamp = None
+        self.last_fit_stamp = None
         self.tracking_frames = 0
         self.last_valid_wall_time = None
         if self.args.ready_file:
@@ -128,7 +130,8 @@ class SensorLocalization(Node):
         valid = np.isfinite(ranges) & (ranges > 0.15) & (ranges < min(message.range_max, 12.0))
         points = np.c_[ranges[valid] * np.cos(angles[valid]) + self.args.laser_offset,
                        ranges[valid] * np.sin(angles[valid])]
-        estimate, quality = self.field.register(prediction, points)
+        tracking = self.last_fit_stamp is not None and 0.0 < stamp - self.last_fit_stamp < .75
+        estimate, quality = self.field.register(prediction, points, tracking=tracking)
         quality['source'] = 'lidar_imu'
         quality['stamp'] = stamp
         self.status_pub.publish(String(data=json.dumps(quality)))
@@ -145,6 +148,7 @@ class SensorLocalization(Node):
             measured_speed = float(np.dot(estimate[:2] - previous[:2], [np.cos(heading), np.sin(heading)]) / dt)
             self.velocity = float(np.clip(0.65 * predicted_speed + 0.35 * measured_speed, -1, 10))
         self.pose = estimate
+        self.last_fit_stamp = stamp
         self.last_publish = stamp
         self.tracking_frames += 1
         if self.tracking_frames < 4:

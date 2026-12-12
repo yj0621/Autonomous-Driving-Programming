@@ -21,8 +21,11 @@ def advance_center(x, y, yaw, curvature, distance):
             yaw+distance*yaw_curve)
 
 
+PREFERRED_WALL_CLEARANCE = .10
+
+
 @njit(cache=True)
-def search(state, road, sdf, origin, resolution, obstacles, curvature_merge):
+def search(state, road, sdf, origin, resolution, obstacles, curvature_merge, wall_floor):
     width = 128
     depth = 40
     states = np.zeros((depth+1,width,5))  # x,y,yaw,curvature,route index
@@ -62,7 +65,7 @@ def search(state, road, sdf, origin, resolution, obstacles, curvature_merge):
                     probe = np.array([x,y,0.,0.,yaw,0.,0.])
                     wall,obstacle = footprint_gaps(probe,sdf,origin,resolution,obstacles)
                     edge_obstacle = min(edge_obstacle,obstacle)
-                    if wall<WALL_MARGIN or obstacle<0.:
+                    if wall < wall_floor or obstacle < 0.:
                         valid=False
                         break
                 if not valid:
@@ -87,7 +90,7 @@ def search(state, road, sdf, origin, resolution, obstacles, curvature_merge):
                 heading = (yaw-road_yaw+np.pi)%(2*np.pi)-np.pi
                 score = (costs[layer-1,i]+.20*distance+.06*heading*heading
                          +.015*curvature*curvature+.04*change*change
-                         +.3*max(0.,.20-wall)**2
+                         +4.*max(0.,.20-wall)**2
                          +4.*max(0.,OBSTACLE_COMFORT-edge_obstacle)**2
                          -1.2*.10*(nearest-old[4]))
                 candidates[size] = np.array([x,y,yaw,curvature,float(nearest)])
@@ -127,12 +130,12 @@ def search(state, road, sdf, origin, resolution, obstacles, curvature_merge):
 
 
 @njit(cache=True)
-def connect(state, road, sdf, origin, resolution, obstacles):
-    path=search(state,road,sdf,origin,resolution,obstacles,.25)
+def connect(state, road, sdf, origin, resolution, obstacles, wall_floor=WALL_MARGIN):
+    path=search(state,road,sdf,origin,resolution,obstacles,.25,wall_floor)
     if len(path)<41:
         # Coarse merging spreads the fixed beam across distinct positions.
         # When it loses connectivity, refine steering resolution: adjacent
         # .2 /m branches can share a pose but have different reachable exits.
-        refined=search(state,road,sdf,origin,resolution,obstacles,.10)
+        refined=search(state,road,sdf,origin,resolution,obstacles,.10,wall_floor)
         if len(refined)>len(path):path=refined
     return path
