@@ -1,0 +1,28 @@
+# seed=601512 2026-12-13 18:52:13  name|obs|laps|best|obstacle_hits|wall_hits|end
+frenet|obs0|ERROR|Unexpected child exit: [('evaluator', 2)]; see /home/misys/cmp/frenet_obs0 
+tln1|obs0|ERROR|Unexpected child exit: [('evaluator', 2)]; see /home/misys/cmp/tln1_obs0 
+drive|obs0|2|21.038|0|1|interrupted
+frenet|obs1|8|18.275|0|1|time limit 180 s
+tln1|obs1|0|None|0|1|time limit 180 s
+drive|obs1|0|None|1|0|time limit 180 s
+frenet|obs3|1|23.552|0|1|time limit 180 s
+tln1|obs3|0|None|1|0|time limit 180 s
+drive|obs3|0|None|1|0|time limit 180 s
+frenet|obs5|3|22.218|0|0|time limit 180 s
+tln1|obs5|0|None|0|1|time limit 180 s
+drive|obs5|0|None|0|1|time limit 180 s
+DONE 19:28:51
+# rerun(clean CPU) seed=601512 2026-12-13 19:28:59
+frenet|obs0|9|18.108|0|0|time limit 180 s
+tln1|obs0|3|18.52|0|1|time limit 180 s
+drive|obs0|0|None|0|1|time limit 180 s
+frenet|obs1|8|17.59|0|0|time limit 180 s
+frenet|obs3|7|18.621|0|0|time limit 180 s
+frenet|obs5|0|None|0|0|time limit 180 s
+DONE2 19:50:48
+# obs5 seed check 2026-12-13 20:15:13
+# obs5 seed check 2026-12-13 20:15:36
+frenet_s601526|obs5|7|19.919|0|0|time limit 180 s
+frenet_s601531|obs5|0|None|0|0|time limit 180 s
+DONE3 20:22:54
+frenet_s601526rec|obs5|7|18.101|0|0|time limit 180 s
