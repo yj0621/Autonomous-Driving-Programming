@@ -88,7 +88,7 @@ def sequence_clearance(plan, state, previous, params, sdf, origin, res, obstacle
 
 
 @njit(cache=True)
-def project_sequence(proposal, plan, state, previous, params, sdf, origin, res, obstacles):
+def project_sequence(proposal, plan, state, previous, params, sdf, origin, res, obstacles, lookahead=4):
     wall, obstacle = footprint_gaps(state,sdf,origin,res,obstacles)
     if min(wall, obstacle) < 0.:
         # Braking can start in an already-overlapping estimate. A new
@@ -98,7 +98,7 @@ def project_sequence(proposal, plan, state, previous, params, sdf, origin, res, 
         return action, 2, min(wall, obstacle)
     args = (state,previous,params,sdf,origin,res,obstacles,
             max(0.,min(.015,wall)-1e-6),max(0.,min(.025,obstacle)-1e-6))
-    ok, margin = sequence_clearance(plan,*args,1.)
+    ok, margin = sequence_clearance(plan,*args,1.,lookahead)
     if ok:
         return proposal,0,margin
 
@@ -111,14 +111,26 @@ def project_sequence(proposal, plan, state, previous, params, sdf, origin, res, 
             candidate[k,0] += offset * max(0.,1.-k/4.)
         steering = min(max(candidate[0,0],max(-.36,previous[0]-.075)),
                        min(.36,previous[0]+.075))
-        for scale in (1.,.90,.75,.55,.30):
-            cost = (offset/.075)**2 + 1.5*(1.-scale)**2
-            if cost >= best_cost:
+        ok, margin = sequence_clearance(candidate,*args,1.,lookahead)
+        if ok:
+            scale = 1.
+        else:
+            ok, low_margin = sequence_clearance(candidate,*args,0.,lookahead)
+            if not ok:
                 continue
-            ok, margin = sequence_clearance(candidate,*args,scale)
-            if ok:
-                best[:] = (steering,min(5.,max(0.,candidate[0,1]*scale)))
-                best_cost,best_margin = cost,margin
+            low, high = 0.,1.
+            for _ in range(7):
+                middle = .5*(low+high)
+                feasible, trial_margin = sequence_clearance(candidate,*args,middle,lookahead)
+                if feasible:
+                    low, low_margin = middle, trial_margin
+                else:
+                    high = middle
+            scale, margin = low, low_margin
+        cost = (offset/.075)**2 + 1.5*(1.-scale)**2
+        if cost < best_cost:
+            best[:] = (steering,min(5.,max(0.,candidate[0,1]*scale)))
+            best_cost,best_margin = cost,margin
     if best_cost < 1e20:
         return best,1,best_margin
     stop = np.array([proposal[0],0.])
