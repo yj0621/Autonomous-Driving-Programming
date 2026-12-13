@@ -13,6 +13,29 @@ from motion_decoder import decode_forecast
 
 DISTANCES = np.linspace(0.0, 8.4, 20)
 BRAKING_OBSTACLE_MARGIN = 0.025
+PROGRESS_SPEED_FLOOR = 1.50
+PROGRESS_LATERAL_ACCEL = 2.60
+PROGRESS_CURVATURE_LOOKAHEAD = 2.50
+
+
+def progress_speed_floor(reference):
+    """Set a modest motion floor only where the map path can support it."""
+    path = np.asarray(reference[:, :2], dtype=np.float64)
+    if len(path) < 3:
+        return 0.0, 0.0
+    segments = np.diff(path, axis=0)
+    lengths = np.linalg.norm(segments, axis=1)
+    arc = np.r_[0.0, np.cumsum(lengths)]
+    safe = (lengths[:-1] > 1e-5) & (lengths[1:] > 1e-5)
+    cross = segments[:-1, 0] * segments[1:, 1] - segments[:-1, 1] * segments[1:, 0]
+    denom = lengths[:-1] * lengths[1:] * np.maximum(lengths[:-1] + lengths[1:], 1e-6)
+    curvature = np.zeros(len(lengths) - 1)
+    curvature[safe] = 2.0 * cross[safe] / denom[safe]
+    distance = (arc[1:-1] + arc[2:]) * .5
+    nearby = np.abs(curvature[(distance >= .10) & (distance <= PROGRESS_CURVATURE_LOOKAHEAD)])
+    max_curvature = float(np.max(nearby)) if len(nearby) else 0.0
+    curve_cap = 4.2 if max_curvature < 1e-4 else float(np.sqrt(PROGRESS_LATERAL_ACCEL / max_curvature))
+    return min(PROGRESS_SPEED_FLOOR, curve_cap), max_curvature
 
 
 @njit(cache=True)
@@ -65,6 +88,7 @@ class FrenetMLP:
             if geometry is None:
                 geometry = perceived_geometry(world, state, scan, obstacles)
             ref, repair = self.validate_connector(ref, planned, progress, obstacles, geometry)
+        self.last_reference = ref
         distances = np.r_[0., np.cumsum(np.linalg.norm(np.diff(ref[:, :2], axis=0), axis=1))]
         valid = DISTANCES <= distances[-1] + 1e-9
         dx, dy = (ref[:, :2] - planned[:2]).T
@@ -138,12 +162,13 @@ class FrenetMLP:
         planner.reference_reused = reused
         return ref, "no_replacement"
 
-    def project_plan(self, planned, previous, geometry, proposal, plan):
+    def project_plan(self, planned, previous, geometry, proposal, plan, lookahead=4):
         world = self.planner.w
         proposal, plan, skipped = resume_prefix(planned, previous, proposal, plan)
         action, outcome, margin = project_sequence(
             proposal, plan, planned, previous, self.params, world.signed,
-            np.asarray(world.mapcfg["origin"][:2]), world.mapcfg["resolution"], geometry
+            np.asarray(world.mapcfg["origin"][:2]), world.mapcfg["resolution"], geometry,
+            lookahead
         )
         return action, outcome, margin, skipped
 
@@ -156,9 +181,41 @@ class FrenetMLP:
             self.stationary_since_ns = None
             return proposal, info
 
-        action, outcome, margin, skipped = self.project_plan(
-            planned, previous, geometry, proposal, np.asarray(info["predicted_plan"])
-        )
+        policy_proposal = proposal.copy()
+        policy_plan = np.asarray(info["predicted_plan"], dtype=np.float64)
+        speed_floor, max_curvature = progress_speed_floor(self.last_reference)
+        projection_lookahead = 8 if obstacles else 4
+        governor = {
+            "speed_floor_mps": float(speed_floor),
+            "max_path_curvature_per_m": float(max_curvature),
+            "model_target_mps": float(policy_proposal[1]),
+            "projection_lookahead_steps": projection_lookahead,
+            "accepted": False,
+            "projection_outcome": None,
+        }
+        governed_action = None
+        if speed_floor > policy_proposal[1] + .05:
+            governed_plan = policy_plan.copy()
+            governed_plan[:, 1] = np.maximum(governed_plan[:, 1], speed_floor)
+            governed_proposal = np.array([policy_proposal[0], governed_plan[0, 1]])
+            candidate, candidate_outcome, candidate_margin, candidate_skipped = self.project_plan(
+                planned, previous, geometry, governed_proposal, governed_plan,
+                projection_lookahead
+            )
+            governor["projection_outcome"] = int(candidate_outcome)
+            governor["projected_target_mps"] = float(candidate[1])
+            governor["predicted_margin_m"] = float(candidate_margin)
+            if candidate_outcome < 2 and candidate[1] > policy_proposal[1] + .05:
+                governed_action = (candidate, candidate_outcome, candidate_margin, candidate_skipped)
+                governor["accepted"] = True
+
+        if governed_action is None:
+            action, outcome, margin, skipped = self.project_plan(
+                planned, previous, geometry, policy_proposal, policy_plan,
+                projection_lookahead
+            )
+        else:
+            action, outcome, margin, skipped = governed_action
         stationary = outcome < 2 and abs(state[3]) < 0.12 and action[1] <= 0.05
         if not stationary:
             self.stationary_since_ns = None
@@ -175,7 +232,8 @@ class FrenetMLP:
                 plan = np.asarray(values)
                 head_proposal = np.array([np.clip(plan[0, 0], low, high), np.clip(plan[0, 1], 0.0, 5.0)])
                 candidate, result, clearance, head_skip = self.project_plan(
-                    planned, previous, geometry, head_proposal, plan
+                    planned, previous, geometry, head_proposal, plan,
+                    projection_lookahead
                 )
                 if result < 2 and candidate[1] > 0.05 and (best is None or clearance > best[0]):
                     best = (clearance, head, candidate, result, head_skip)
@@ -184,7 +242,7 @@ class FrenetMLP:
 
         info.update(chosen_head=chosen, stationary_alternate_check=bool(waited),
                     projected=bool(outcome), projection_outcome=int(outcome),
-                    predicted_margin_m=float(margin), policy_command=proposal.tolist(),
-                    launch_prefix_skip=int(skipped))
+                    predicted_margin_m=float(margin), policy_command=policy_proposal.tolist(),
+                    launch_prefix_skip=int(skipped), speed_governor=governor)
         return action, info
 
