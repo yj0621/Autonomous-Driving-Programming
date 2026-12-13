@@ -154,18 +154,19 @@ F1Tenth Gym 내부와 강사 제공 Race Manager 내용을 우리 스스로 수�
 
 ## [자체 평가 결과]
 
-강사 출발 포즈와 최신 Race Manager를 적용한 v5 개발 검증 결과다.
-Berlin에서 개발 시드 601512와 고정 개발 센서 노이즈를 사용해 각 조건을
-180초씩 주행했다. 세 조건 모두 충돌과 수동 재배치가 없었다.
+제출 영상 `final_demo.mp4`에 담긴 Frenet MLP v5 자체 평가 결과다.
+Berlin에서 강사가 배포한 출발 포즈와 Race Manager를 적용하고 개발 시드
+601512로 각 조건을 180초씩 주행했다. 별도의 개발 센서 노이즈는 추가하지
+않았다. 세 주행 모두 충돌과 수동 재배치가 없었다.
 
 | 항목 | 값 |
 |---|---:|
-| `obs1_best_lap_time` | 18.700초 |
-| `obs1_highest_lap_count` | 8랩 |
-| `obs3_best_lap_time` | 20.351초 |
+| `obs1_best_lap_time` | 16.770초 |
+| `obs1_highest_lap_count` | 9랩 |
+| `obs3_best_lap_time` | 18.788초 |
 | `obs3_highest_lap_count` | 8랩 |
-| `obs5_best_lap_time` | 21.740초 |
-| `obs5_highest_lap_count` | 7랩 |
+| `obs5_best_lap_time` | 20.012초 |
+| `obs5_highest_lap_count` | 8랩 |
 
 최고 랩타임은 각 조건에서 가장 많은 랩을 완주한 세션의 기록이다.
 실습실 평가는 전달받은 비공개 시드와 강사 센서 노이즈 설정을 사용한다.
