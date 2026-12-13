@@ -3,6 +3,8 @@ import numpy as np
 from numba import njit
 from collision_geometry import WALL_MARGIN, OBSTACLE_COMFORT, footprint_gaps
 GRID=np.arange(-1.5,1.5001,.05)
+WALL_COMFORT_CLEARANCE=.20
+WALL_COMFORT_WEIGHT=20.
 @njit(cache=True)
 def footprint(x,y,yaw,sdf,origin,res,obs):
  state=np.zeros(7);state[0]=x;state[1]=y;state[4]=yaw
@@ -13,6 +15,11 @@ def obstacle_comfort(x,y,yaw,sdf,origin,res,obs):
  state=np.zeros(7);state[0]=x;state[1]=y;state[4]=yaw
  _,gap=footprint_gaps(state,sdf,origin,res,obs)
  return 4.*max(0.,OBSTACLE_COMFORT-gap)**2
+@njit(cache=True)
+def wall_comfort(x,y,yaw,sdf,origin,res,obs):
+ state=np.zeros(7);state[0]=x;state[1]=y;state[4]=yaw
+ gap,_=footprint_gaps(state,sdf,origin,res,obs)
+ return WALL_COMFORT_WEIGHT*max(0.,WALL_COMFORT_CLEARANCE-gap)**2
 @njit(cache=True)
 def search(road,normal,initial,yaw,d0,sdf,origin,res,obs):
  n=len(road);m=len(GRID);cost=np.full((n,m,7),np.inf);back=np.full((n,m,7),-1,np.int16);j0=np.argmin(np.abs(GRID-d0))
@@ -25,7 +32,9 @@ def search(road,normal,initial,yaw,d0,sdf,origin,res,obs):
   p=road[1]+normal[1]*grid[j];angle=np.arctan2(p[1]-initial[1],p[0]-initial[0]);error=(angle-yaw+np.pi)%(2*np.pi)-np.pi
   if abs(error)>.4:continue
   if not footprint(p[0],p[1],angle,sdf,origin,res,obs):continue
-  cost[1,j,di]=.15*grid[j]*grid[j]+.4*error*error+obstacle_comfort(p[0],p[1],angle,sdf,origin,res,obs)
+  cost[1,j,di]=(.15*grid[j]*grid[j]+.4*error*error
+                +obstacle_comfort(p[0],p[1],angle,sdf,origin,res,obs)
+                +wall_comfort(p[0],p[1],angle,sdf,origin,res,obs))
  for k in range(1,n-1):
   for j in range(m):
    for di in range(7):
@@ -45,7 +54,10 @@ def search(road,normal,initial,yaw,d0,sdf,origin,res,obs):
      if not footprint(c[0],c[1],heading,sdf,origin,res,obs):continue
      middle=(b+c)*.5
      if not footprint(middle[0],middle[1],heading,sdf,origin,res,obs):continue
-     value=old+.10*grid[jj]**2+.10*curvature**2+.12*(nd-di)**2+obstacle_comfort(c[0],c[1],heading,sdf,origin,res,obs)
+     value=(old+.10*grid[jj]**2+.10*curvature**2+.12*(nd-di)**2
+            +obstacle_comfort(c[0],c[1],heading,sdf,origin,res,obs)
+            +wall_comfort(c[0],c[1],heading,sdf,origin,res,obs)
+            +wall_comfort(middle[0],middle[1],heading,sdf,origin,res,obs))
      if value<cost[k+1,jj,nd]:cost[k+1,jj,nd]=value;back[k+1,jj,nd]=di
  last=n-1
  while last>1 and not np.isfinite(cost[last]).any():last-=1
