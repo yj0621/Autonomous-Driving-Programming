@@ -88,6 +88,19 @@ def sequence_clearance(plan, state, previous, params, sdf, origin, res, obstacle
 
 
 @njit(cache=True)
+def acceleration_limited_plan(plan, current_speed, max_deceleration, max_acceleration=100.):
+    """Limit braking slew while preserving the policy's requested acceleration."""
+    result = plan.copy()
+    speed = max(0., current_speed)
+    for k in range(len(result)):
+        lower = max(0., speed - max_deceleration * .1)
+        upper = min(5., speed + max_acceleration * .1)
+        result[k, 1] = min(upper, max(lower, result[k, 1]))
+        speed = result[k, 1]
+    return result
+
+
+@njit(cache=True)
 def project_sequence(proposal, plan, state, previous, params, sdf, origin, res, obstacles, lookahead=4):
     wall, obstacle = footprint_gaps(state,sdf,origin,res,obstacles)
     if min(wall, obstacle) < 0.:
@@ -105,12 +118,23 @@ def project_sequence(proposal, plan, state, previous, params, sdf, origin, res, 
     best = np.array([proposal[0],0.])
     best_cost = 1e20
     best_margin = margin
+    # When an unconstrained forecast is unsafe, first search for a gradual
+    # deceleration schedule that the same swept-footprint check accepts.
+    # This keeps the safety invariant while avoiding a one-cycle speed drop.
     for offset in (0.,-.035,.035,-.075,.075):
         candidate = plan.copy()
         for k in range(len(candidate)):
             candidate[k,0] += offset * max(0.,1.-k/4.)
         steering = min(max(candidate[0,0],max(-.36,previous[0]-.075)),
                        min(.36,previous[0]+.075))
+        for deceleration in (1.5, 2.4, 3.5):
+            limited = acceleration_limited_plan(candidate, state[3], deceleration)
+            safe, smooth_margin = sequence_clearance(limited,*args,1.,lookahead)
+            if safe:
+                comfort_cost = (offset/.075)**2 + .12*(deceleration-1.5)**2
+                if comfort_cost < best_cost:
+                    best[:] = (steering, limited[0,1])
+                    best_cost,best_margin = comfort_cost,smooth_margin
         ok, margin = sequence_clearance(candidate,*args,1.,lookahead)
         if ok:
             scale = 1.
@@ -127,7 +151,8 @@ def project_sequence(proposal, plan, state, previous, params, sdf, origin, res, 
                 else:
                     high = middle
             scale, margin = low, low_margin
-        cost = (offset/.075)**2 + 1.5*(1.-scale)**2
+        first_drop = max(0., state[3] - candidate[0, 1]*scale)
+        cost = (offset/.075)**2 + 1.5*(1.-scale)**2 + .2*(first_drop/.2)**2
         if cost < best_cost:
             best[:] = (steering,min(5.,max(0.,candidate[0,1]*scale)))
             best_cost,best_margin = cost,margin

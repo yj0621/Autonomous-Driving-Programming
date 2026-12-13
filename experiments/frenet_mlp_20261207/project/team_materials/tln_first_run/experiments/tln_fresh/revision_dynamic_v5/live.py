@@ -75,13 +75,20 @@ class Live(Node):
  def clear(self):
   if self.args.mode=='frenet-mlp':
    from frenet_mlp import FrenetMLP
-   self.inputs=InputsWide(self.w);self.expert=FrenetMLP(self.w);self.last=np.zeros(2);self.s=None
+   self.inputs=InputsWide(self.w);self.controller=None;self.expert=FrenetMLP(self.w);self.last=np.zeros(2);self.s=None
+   return
+  if self.args.mode=='teacher':
+   from frenet_mlp import FrenetMLP
+   self.inputs=InputsWide(self.w);self.controller=None;self.expert=SampledMPCC(self.w)
+   self.dataset_encoder=FrenetMLP(self.w);self.last=np.zeros(2);self.s=None
    return
   self.inputs=InputsWide(self.w);self.controller=MPCCPrimaryController(self.w) if self.args.mode=='mpcc-primary' else Controller(self.w,protected=not self.args.raw);self.expert=SampledMPCC(self.w);self.last=np.zeros(2);self.s=None
  def scene_cb(self,m):
   signature=tuple((round(p.position.x,3),round(p.position.y,3),round(p.orientation.z,3),round(p.orientation.w,3)) for p in m.poses)
   if self.scene_signature is not None and signature!=self.scene_signature:
-   previous=self.last.copy();self.clear();self.last=previous;self.controller.previous=previous.copy();self.expert.previous=previous.copy();self.event('scene_memory_reset')
+   previous=self.last.copy();self.clear();self.last=previous;self.expert.previous=previous.copy()
+   if self.controller is not None:self.controller.previous=previous.copy()
+   self.event('scene_memory_reset')
   self.scene_signature=signature
  def stamped_clock_cb(self,m):
   if len(m.data)!=4:return
@@ -151,7 +158,11 @@ class Live(Node):
   for _ in range(steps):planned=step(planned,float(self.last[0]),float(self.last[1]),self.expert.params)
   prepared=time.perf_counter();inference_ms=0.;previous_command=self.last.copy();teacher_record=None;solve_start_ns=self.get_clock().now().nanoseconds
   if self.args.mode=='teacher':
-   u,info=self.expert.act(planned,self.scan,self.inputs.obstacles,self.s,scan_state=self.state);self.publish_final_plan(info['plan']);teacher_record={'schema_version':1,'action_dt_s':.1,'actions':info['actions'],'plan':info['plan'],'ok':info['ok'],'status':info['status'],'scan_stamp_ns':stamp,'odom_stamp_ns':stamp,'solve_start_ns':solve_start_ns,'previous_command':previous_command.tolist(),'history_reset':bool(self.inputs.memory_reset),'pose_source':'sensor' if self.sensor_only else 'gt'};detail={k:v for k,v in info.items() if k not in ('plan','reference','actions')};p=np.zeros(12)
+   u,info=self.expert.act(planned,self.scan,self.inputs.obstacles,self.s,scan_state=self.state);self.publish_final_plan(info['plan']);teacher_record={'schema_version':1,'action_dt_s':.1,'actions':info['actions'],'plan':info['plan'],'ok':info['ok'],'status':info['status'],'scan_stamp_ns':stamp,'odom_stamp_ns':stamp,'solve_start_ns':solve_start_ns,'previous_command':previous_command.tolist(),'history_reset':bool(self.inputs.memory_reset),'pose_source':'sensor' if self.sensor_only else 'gt'}
+   if os.environ.get('TLN_RECORD_TRAINING_FEATURES')=='1':
+    _,feature_info=self.dataset_encoder.act(planned,self.state,self.inputs.obstacles,self.s,previous_command,self.scan)
+    teacher_record['training_input_normalized']=feature_info.get('training_input_normalized')
+   detail={k:v for k,v in info.items() if k not in ('plan','reference','actions')};p=np.zeros(12)
   elif self.args.mode=='frenet-mlp':
    u,detail=self.expert.command(planned,self.state,self.inputs.obstacles,self.s,previous_command,self.scan,stamp);p=np.zeros(2)
   elif self.args.mode=='mpcc-primary':
@@ -162,6 +173,7 @@ class Live(Node):
   else:
    self.publish_final_plan([]);p=self.predict(h[None].astype(np.float32),f[None]).numpy()[0];inferred=time.perf_counter();inference_ms=(inferred-prepared)*1000;u,detail=self.controller.act(planned,self.scan,f,p,self.inputs.obstacles,self.s)
   controlled=time.perf_counter();solve_end_ns=self.get_clock().now().nanoseconds;self.publish(u);command_stamp_ns=self.get_clock().now().nanoseconds;elapsed=time.perf_counter()-t;self.solve_estimate=.8*self.solve_estimate+.2*min(elapsed,.10);row={'state':self.state.tolist(),'planned_state':planned.tolist(),'command':u.tolist(),'prediction':p.tolist(),'guard':detail,'latency_ms':elapsed*1000,'timing_ms':{'preprocess_and_compensation':(prepared-t)*1000,'inference':inference_ms,'controller':(controlled-prepared)*1000-inference_ms},'observation_age_before_solve_ms':age*1000,'compensated_latency_steps':steps,'objects':self.inputs.obstacles,'mode':self.args.mode,'sensor_pair_stamp_ns':stamp};
+  row['route_s']=float(self.s) if self.s is not None else None
   if teacher_record is not None:
    yaw=self.state[4];rotation=np.array([[np.cos(yaw),-np.sin(yaw)],[np.sin(yaw),np.cos(yaw)]]);route=(self.w.xy(self.s+np.linspace(0.,9.,16))-self.state[:2])@rotation
    teacher_record.update(solve_end_ns=solve_end_ns,command_stamp_ns=command_stamp_ns,route_local=route.tolist());row['teacher']=teacher_record
