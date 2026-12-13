@@ -14,7 +14,7 @@ def footprint(x,y,yaw,sdf,origin,res,obs):
 def obstacle_comfort(x,y,yaw,sdf,origin,res,obs):
  state=np.zeros(7);state[0]=x;state[1]=y;state[4]=yaw
  _,gap=footprint_gaps(state,sdf,origin,res,obs)
- return 4.*max(0.,OBSTACLE_COMFORT-gap)**2
+ return 20.*max(0.,OBSTACLE_COMFORT-gap)**2
 @njit(cache=True)
 def wall_comfort(x,y,yaw,sdf,origin,res,obs):
  state=np.zeros(7);state[0]=x;state[1]=y;state[4]=yaw
