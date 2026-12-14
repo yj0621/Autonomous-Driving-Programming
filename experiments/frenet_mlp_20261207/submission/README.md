@@ -149,6 +149,19 @@ F1Tenth Gym 내부와 강사 제공 Race Manager 내용을 우리 스스로 수�
 - `training/`, `submission/validation/`: 과거 학습/실험 근거.
 - 강사 제공 tar 안의 코드 파일은 팀 기여 코드가 아니다.
 
+### 김태호 — 설치 재현 및 주행 분석
+
+| 검토 대상 | 기여 내용 |
+|---|---|
+| `submission/build_installer.sh` | 커밋된 Git 체크아웃과 페이로드 체크섬을 포함하는 설치 스크립트 생성기 구현. 깨끗한 `misys:forza_full`에서 설치와 오프라인 주행 재현 검증. |
+| `analysis/model_comparison/` | Berlin에서 세 모델을 비교하는 실험 실행 도구, 결과 로그, 비교 보고서 작성. |
+| `analysis/replay/` | 기록한 ROS bag과 랩 결과를 동기화해 RViz와 Race Manager 기록판에서 주행을 재생하는 도구 구현. |
+| `analysis/corner_slowdown/` | 센서 기반 주행 로그에서 코너 체류 시간, MLP 속도 명령, 안전 투영 개입률을 집계하고 분석 보고서 작성. |
+
+`analysis/`는 재현 검증과 기여도 평가를 위한 자료이며, 공식 v5 주행에서는
+실행하지 않는다. `submission/build_installer.sh`는 설치 파일 생성에 사용하며,
+레이스 실행 절차에는 포함되지 않는다.
+
 팀원별 실제 작성자·기여내역은 팀원들이 확인하여 최종 보고서에 반영한다.
 이력은 `/home/misys/git_commit_history.txt`에 포함된다.
 
