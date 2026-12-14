@@ -27,7 +27,7 @@ def connector_obstacle_clearance(ref, body, sdf, origin, resolution, geometry):
 
 class FrenetMLP:
     def __init__(self, world):
-        self.planner = SampledMPCC(world)
+        self.planner = SampledMPCC(world, minimum_cached_preview_m=float(DISTANCES[-1]))
         self.params = self.planner.params
         with np.load(Path(__file__).with_name('frenet_mlp_weights.npz')) as file:
             self.weights = dict(file)
@@ -65,6 +65,34 @@ class FrenetMLP:
             if geometry is None:
                 geometry = perceived_geometry(world, state, scan, obstacles)
             ref, repair = self.validate_connector(ref, planned, progress, obstacles, geometry)
+        motion = self.forecast(ref, planned, state, previous, scan)
+        preview_extended = False
+        if (self.planner.guide_kind == "lateral_dp" and self.planner.reference_reused
+                and not obstacles and planned[3] < .5 * ref[0, 4]):
+            extended, _ = self.planner.extend_lateral_preview(
+                ref, self.planner.connector_body_yaw, np.empty((0, 4)),
+                np.asarray(world.mapcfg["origin"][:2]), world.mapcfg["resolution"],
+            )
+            if extended is not ref:
+                # Estimate speed from the full preview while preserving the
+                # steering forecast from the committed guide. Project the
+                # combined plan against the usual braking envelope.
+                motion[:, 1] = np.maximum(
+                    motion[:, 1], self.forecast(extended, planned, state, previous, scan)[:, 1]
+                )
+                preview_extended = True
+        plan = decode_forecast(planned, previous[0], motion, self.params)
+        raw = plan[0]
+        command = np.array([
+            np.clip(raw[0], max(-.36, previous[0] - .075), min(.36, previous[0] + .075)),
+            np.clip(raw[1], 0., 5.),
+        ])
+        return command, {'status': 'mlp', 'guide_kind': self.planner.guide_kind,
+                          'previous_command': previous.tolist(), 'raw_command': raw.tolist(),
+                         'predicted_plan': plan.tolist(), 'alternate_plans': [],
+                         'connector_recheck': repair, 'preview_extended': preview_extended}
+
+    def forecast(self, ref, planned, state, previous, scan):
         distances = np.r_[0., np.cumsum(np.linalg.norm(np.diff(ref[:, :2], axis=0), axis=1))]
         valid = DISTANCES <= distances[-1] + 1e-9
         dx, dy = (ref[:, :2] - planned[:2]).T
@@ -79,17 +107,7 @@ class FrenetMLP:
         x = (x - w['x_mean']) / w['x_std']
         for layer in (0, 2):
             x = np.maximum(x @ w[f'{layer}.weight'].T + w[f'{layer}.bias'], 0)
-        motion = (x @ w['4.weight'].T + w['4.bias']).reshape(8,3) * w['y_std'] + w['y_mean']
-        plan = decode_forecast(planned, previous[0], motion, self.params)
-        raw = plan[0]
-        command = np.array([
-            np.clip(raw[0], max(-.36, previous[0] - .075), min(.36, previous[0] + .075)),
-            np.clip(raw[1], 0., 5.),
-        ])
-        return command, {'status': 'mlp', 'guide_kind': self.planner.guide_kind,
-                          'previous_command': previous.tolist(), 'raw_command': raw.tolist(),
-                         'predicted_plan': plan.tolist(), 'alternate_plans': [],
-                         'connector_recheck': repair}
+        return (x @ w['4.weight'].T + w['4.bias']).reshape(8, 3) * w['y_std'] + w['y_mean']
 
     def validate_connector(self, ref, planned, progress, obstacles, geometry):
         planner = self.planner

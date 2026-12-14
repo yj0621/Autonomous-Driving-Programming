@@ -120,7 +120,8 @@ def connector_reference(path, progress, sdf, origin, resolution, boxes):
 
 
 class SampledMPCC:
- def __init__(self,w,cruise=5.0,seed=123):
+ def __init__(self,w,cruise=5.0,seed=123,*,minimum_cached_preview_m=0.):
+  self.minimum_cached_preview_m=minimum_cached_preview_m
   self.w=w;self.cruise=cruise;cfg=yaml.safe_load((ROOT/'sim_params.yaml').read_text());keys=['mu','C_Sf','C_Sr','lf','lr','h','m','I','s_min','s_max','sv_min','sv_max','v_switch','a_max','v_min','v_max'];self.params=np.array([cfg[k] for k in keys],float);self.guide=FrenetGuide(w);self.previous=np.zeros(2);self.accel=0.;self.last_v=0.;self.knots=np.zeros((6,2));self.rng=np.random.default_rng(seed);self.s=None;self.last_plan=None;self.connector_reference=None;self.connector_body_yaw=None;self.reference_reused=False;self.stopped_updates=0;self.cached_guide_kind=None
  def reference(self,state,obstacles,s,force_connector=False):
   w=self.w;boxes=np.array([[b['x'],b['y'],b.get('theta',0.),b.get('half_size',.15)] for b in obstacles],float).reshape(-1,4)
@@ -146,7 +147,8 @@ class SampledMPCC:
        and lateral_error<(.14 if is_connector else .30)
        and abs(heading_error)<(.35 if is_connector else .6)
        and reference_safe(tail,body,w.signed,origin,resolution,boxes)):
-    tail[:,5]+=s-tail[0,5];self.connector_reference=tail.copy();self.connector_body_yaw=body.copy();self.guide_kind=self.cached_guide_kind;self.reference_reused=True
+    tail[:,5]+=s-tail[0,5]
+    self.connector_reference=tail.copy();self.connector_body_yaw=body.copy();self.guide_kind=self.cached_guide_kind;self.reference_reused=True
     return tail
   self.connector_reference=None;self.connector_body_yaw=None
   ss,d,ok=self.guide.plan(state,obstacles,s)
@@ -176,6 +178,13 @@ class SampledMPCC:
     self.reference_failure=None
     return reference
    return None
+  reference,body=self.lateral_profile(s,ss,d)
+  if not reference_safe(reference,body,w.signed,np.array(w.mapcfg['origin'][:2]),w.mapcfg['resolution'],boxes):
+   return self.reference(state,obstacles,s,force_connector=True)
+  self.connector_reference=reference.copy();self.connector_body_yaw=body.copy();self.cached_guide_kind=self.guide_kind
+  return reference
+ def lateral_profile(self,s,ss,d):
+  w=self.w
   extent=min(8.4,ss[-1]-s);dense=s+np.arange(0,extent+.001,.06);offset=PchipInterpolator(ss,d)(dense);xy=w.xy(dense)+w.normal(dense)*offset[:,None];derivative=np.gradient(xy,.06,axis=0);angle=np.unwrap(np.arctan2(derivative[:,1],derivative[:,0]));curv=np.gradient(angle,.06)/np.maximum(np.linalg.norm(derivative,axis=1),.2);cap=np.minimum(self.cruise,np.sqrt(2.1/np.maximum(abs(curv),.025)))
   if ss[-1]-s<8.9:cap[-1]=0.
   # Use distance along the driven reference, including lateral detours.
@@ -191,10 +200,51 @@ class SampledMPCC:
   # DP checks its lattice edges. Interpolation can still cut an obstacle
   # corner, so validate the dense path with the DP's body-heading convention.
   reference=np.c_[xy,angle,curv,cap,dense];body=angle-.5*np.arctan(WHEELBASE*curv)
-  if not reference_safe(reference,body,w.signed,np.array(w.mapcfg['origin'][:2]),w.mapcfg['resolution'],boxes):
-   return self.reference(state,obstacles,s,force_connector=True)
-  self.connector_reference=reference.copy();self.connector_body_yaw=body.copy();self.cached_guide_kind=self.guide_kind
-  return reference
+  return reference,body
+ def extend_lateral_preview(self,tail,body,boxes,origin,resolution):
+  tail_length=np.linalg.norm(np.diff(tail[:,:2],axis=0),axis=1).sum()
+  missing=self.minimum_cached_preview_m-tail_length
+  if missing<=1e-9:
+   return tail,body
+
+  w=self.w
+  endpoint=tail[-1]
+  progress=w.project(*endpoint[:2],hint=endpoint[5])
+  for _ in range(3):
+   tangent=w.path(progress%w.length,1)
+   correction=np.dot(endpoint[:2]-w.xy(progress),tangent)
+   progress+=float(np.clip(correction/max(np.dot(tangent,tangent),.1),-.2,.2))
+  endpoint_state=np.array([endpoint[0],endpoint[1],0.,endpoint[4],body[-1],0.,0.])
+  ss,d,ok=self.guide.plan(endpoint_state,(),progress)
+  if not ok or ss[-1]-progress<8.9:
+   return tail,body
+
+  continuation,continuation_body=self.lateral_profile(progress,ss,d)
+  arc=np.r_[0.,np.cumsum(np.linalg.norm(np.diff(continuation[:,:2],axis=0),axis=1))]
+  if arc[-1]<missing or np.linalg.norm(continuation[0,:2]-endpoint[:2])>.03:
+   return tail,body
+
+  last=int(np.searchsorted(arc,missing))
+  extension=continuation[1:last+1].copy()
+  step=extension[0,:2]-endpoint[:2]
+  heading=np.arctan2(step[1],step[0])
+  angle_change=(heading-endpoint[2]+np.pi)%(2*np.pi)-np.pi
+  next_change=(extension[0,2]-heading+np.pi)%(2*np.pi)-np.pi
+  if max(abs(angle_change),abs(next_change))>1.12*np.linalg.norm(step):
+   return tail,body
+  extension[:,5]+=endpoint[5]-progress
+  extension_body=continuation_body[1:last+1]
+  joined_headings=np.r_[body[-1],extension_body]
+  joined_samples=np.concatenate((tail[-1:],extension))
+  if not reference_safe(joined_samples,joined_headings,w.signed,origin,resolution,boxes):
+   return tail,body
+
+  combined=np.concatenate((tail,extension))
+  # Keep the existing braking envelope feasible at the join.
+  for i in range(len(tail)-1,-1,-1):
+   distance=np.linalg.norm(combined[i+1,:2]-combined[i,:2])
+   combined[i,4]=min(combined[i,4],np.sqrt(combined[i+1,4]**2+4.*distance))
+  return combined,np.concatenate((body,extension_body))
  def act(self,state,scan,obstacles,s=None,scan_state=None):
   start=time.perf_counter();s=self.w.project(*state[:2],hint=self.s if s is None else s)
   # Project the latency-predicted vehicle, not the older sensor pose. Refine
