@@ -3,8 +3,8 @@ import numpy as np
 from numba import njit
 from collision_geometry import WALL_MARGIN, OBSTACLE_COMFORT, footprint_gaps
 GRID=np.arange(-1.5,1.5001,.05)
-WALL_COMFORT_CLEARANCE=.20
-WALL_COMFORT_WEIGHT=20.
+WALL_COMFORT_CLEARANCE=.30
+WALL_COMFORT_WEIGHT=40.
 @njit(cache=True)
 def footprint(x,y,yaw,sdf,origin,res,obs):
  state=np.zeros(7);state[0]=x;state[1]=y;state[4]=yaw

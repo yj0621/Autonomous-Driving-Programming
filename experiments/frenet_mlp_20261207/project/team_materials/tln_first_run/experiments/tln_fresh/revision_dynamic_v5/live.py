@@ -162,6 +162,7 @@ class Live(Node):
    if os.environ.get('TLN_RECORD_TRAINING_FEATURES')=='1':
     _,feature_info=self.dataset_encoder.act(planned,self.state,self.inputs.obstacles,self.s,previous_command,self.scan)
     teacher_record['training_input_normalized']=feature_info.get('training_input_normalized')
+    teacher_record['training_input_raw']=feature_info.get('training_input_raw')
    detail={k:v for k,v in info.items() if k not in ('plan','reference','actions')};p=np.zeros(12)
   elif self.args.mode=='frenet-mlp':
    u,detail=self.expert.command(planned,self.state,self.inputs.obstacles,self.s,previous_command,self.scan,stamp);p=np.zeros(2)

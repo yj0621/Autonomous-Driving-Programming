@@ -101,10 +101,12 @@ class FrenetMLP:
             points[valid, col] = np.interp(DISTANCES[valid], distances, values)
         points[:, 4] = valid
         w = self.weights
-        x = np.r_[points.ravel(), state[[3, 5, 2]], previous, lidar_sectors(scan),
-                  planned[[2, 3, 5, 6]]].astype(np.float32)
-        x = (x - w['x_mean']) / w['x_std']
-        normalized_input = x.copy() if os.environ.get('TLN_RECORD_TRAINING_FEATURES') == '1' else None
+        raw_input = np.r_[points.ravel(), state[[3, 5, 2]], previous, lidar_sectors(scan),
+                          planned[[2, 3, 5, 6]]].astype(np.float32)
+        x = (raw_input - w['x_mean']) / w['x_std']
+        record_features = os.environ.get('TLN_RECORD_TRAINING_FEATURES') == '1'
+        normalized_input = x.copy() if record_features else None
+        raw_training_input = raw_input.copy() if record_features else None
         for layer in (0, 2):
             x = np.maximum(x @ w[f'{layer}.weight'].T + w[f'{layer}.bias'], 0)
         motion = (x @ w['4.weight'].T + w['4.bias']).reshape(8,3) * w['y_std'] + w['y_mean']
@@ -120,6 +122,7 @@ class FrenetMLP:
                          'connector_recheck': repair}
         if normalized_input is not None:
             info['training_input_normalized'] = normalized_input.tolist()
+            info['training_input_raw'] = raw_training_input.tolist()
         return command, info
 
     def validate_connector(self, ref, planned, progress, obstacles, geometry):
@@ -213,7 +216,10 @@ class FrenetMLP:
         policy_plan = model_plan.copy()
         policy_plan[:, 1] = np.minimum(policy_plan[:, 1], curve_speed_cap)
         policy_proposal = np.array([model_proposal[0], min(model_proposal[1], curve_speed_cap)])
-        projection_lookahead = 8 if obstacles else 4
+        # The projection is a near-term safety check; the acceleration model
+        # already predicts stopping feasibility. Extending every obstacle
+        # forecast to 0.8 s repeatedly commits to braking before it is needed.
+        projection_lookahead = 4
         governor = {
             "speed_floor_mps": float(speed_floor),
             "curve_speed_cap_mps": float(curve_speed_cap),
